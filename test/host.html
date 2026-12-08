@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- Offline stand-in for the Kindroid page around a screen. From the repo root run
+     `python3 -m http.server 8765` and open http://localhost:8765/test/host.html
+     Answers the screen's postMessage requests from an in-memory file store.
+     Optional: put {"path": "file text", ...} in test/seed.json to start with data. -->
+<html><head><meta charset="utf-8"><title>Screen test host</title></head>
+<body style="margin:0">
+<iframe id="f" src="../screen/index.html" style="border:0;width:100vw;height:100vh"></iframe>
+<script>
+const files = {}; window.LOG = [];
+fetch('seed.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((s) => Object.assign(files, s));
+const f = document.getElementById('f');
+window.addEventListener('message', (e) => {
+  const m = e.data; if (!m || !m.kin) return; LOG.push(m);
+  const reply = (x) => f.contentWindow.postMessage({ ...x, id: m.id }, '*');
+  if (m.kin === 'kins') reply({ kin: 'kins', ok: true, kins: [{ id: 'kin_ava', name: 'Ava' }, { id: 'kin_bo', name: 'Bo' }], current: 'kin_ava' });
+  if (m.kin === 'files.read') reply({ kin: 'files.read', path: m.path, ok: true, body: files[m.path] ?? null });
+  if (m.kin === 'files.write') { files[m.path] = m.body; reply({ kin: 'files.write', path: m.path, ok: true }); }
+  if (m.kin === 'action') setTimeout(() => reply({ kin: 'action', name: m.name, ok: true, summary: 'Mock ' + m.name + ' done (no run happened).' }), 300);
+  if (m.kin === 'save' || m.kin === 'open') reply({ kin: m.kin, ok: false });
+});
+</script></body></html>
