@@ -4,7 +4,9 @@ A Kindroid App (program) for Ben Ward's Kins. Read this whole file before changi
 
 ## Status (Dec 8, 2026)
 
-- **Built and tested offline only.** It has never been sent to Kindroid, so no real run has happened yet.
+- **Sent to Kindroid 2026-12-08** (Kindroid was reachable from the cloud, Path A) and Allowed by Ben. Offline tests pass. Manifest schema keywords (`maxLength`, `enum`, etc.) are accepted by `kin send`.
+- **Fixed 2026-12-08:** the screen's Kin picker reset to nothing when the host re-sent the `kins` message; `initKins` now ignores empty or unchanged lists. Fixed in all three sister apps.
+- **Still open:** the numbered questions below that need a real run (no runs recorded yet when this was written).
 - **First job:** send it in, then confirm the open questions below against real behavior.
 - **GitHub:** `jbenward/secrets-secrets` (public), branch `main`.
 - **Kindroid program name:** `secrets-secrets`.
