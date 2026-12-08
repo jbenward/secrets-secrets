@@ -91,7 +91,11 @@
   }
 
   async function initKins(msg) {
-    kinsList = (msg && msg.kins) || [];
+    const incoming = (msg && Array.isArray(msg.kins)) ? msg.kins.filter((k) => k && k.id) : [];
+    // The host re-sends 'kins' on other events; ignore empty or unchanged lists so the choice is never lost.
+    if (!incoming.length && kinsList.length) return;
+    if (kinsList.length && JSON.stringify(incoming.map((k) => [k.id, k.name])) === JSON.stringify(kinsList.map((k) => [k.id, k.name]))) return;
+    kinsList = incoming;
     const sel = $('kin'); sel.textContent = '';
     kinsList.forEach((k) => { const o = el('option', null, k.name); o.value = k.id; sel.appendChild(o); });
     const current = msg && typeof msg.current === 'string' ? msg.current : '';
