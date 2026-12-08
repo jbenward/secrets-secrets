@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secrets, Secrets</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header class="bar">
+    <h1>Secrets, Secrets</h1>
+    <select id="kin" class="kin" aria-label="Kin"></select>
+  </header>
+
+  <div class="section-label">Ask</div>
+  <div class="stack">
+    <div>
+      <div class="row muted"><span>Guard</span></div>
+      <input id="guard" type="range" min="0" max="100" value="25" aria-label="Guard level">
+      <div class="row muted" style="justify-content:space-between"><span>Oldest friend</span><span>Diary no one reads</span></div>
+    </div>
+    <div class="row" id="starters"></div>
+    <div class="row">
+      <textarea id="question" class="grow" rows="2" placeholder="Ask something they would never tell anyone…"></textarea>
+    </div>
+    <div class="row" style="justify-content:flex-end"><button id="send" class="primary">Send</button></div>
+    <div class="status" id="status"><span class="dot" id="statusDot"></span><span id="statusText">Pick a Kin and ask a question.</span></div>
+  </div>
+
+  <div class="section-label"><span id="historyLabel">History</span>
+    <span class="row"><button class="link" id="selectAll">Select all</button><button class="link" id="clearSel">Clear</button></span>
+  </div>
+  <div id="history" class="stack"></div>
+
+  <div class="sticky-actions stack">
+    <div class="row">
+      <span>Bring back as</span>
+      <span class="seg" role="group" aria-label="How to bring secrets back">
+        <button id="modePrivate" class="on">Private realization</button>
+        <button id="modeKnown">You know</button>
+      </span>
+    </div>
+    <div class="muted" id="modeHelp"></div>
+    <div class="row">
+      <button id="reveal" class="primary">Send selected</button>
+      <button id="journal">Journal entry</button>
+      <button id="del" class="danger">Delete selected</button>
+    </div>
+  </div>
+
+  <div id="drafts" class="hidden">
+    <div class="section-label"><span>Journal drafts</span><button class="link" id="closeDrafts">Close</button></div>
+    <p class="muted">Add these in Kindroid's journal for this Kin (Journal → new entry). Keywords are what make the entry come back to mind, so edit them freely.</p>
+    <div id="draftList" class="stack"></div>
+    <div class="row" style="margin-top:8px"><button id="saveDrafts">Save edits</button><button id="downloadDrafts">Download as text</button></div>
+  </div>
+</main>
+<script src="bridge.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

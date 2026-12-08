@@ -1,0 +1,5 @@
+{
+  "name": "secrets-secrets",
+  "private": true,
+  "type": "module"
+}

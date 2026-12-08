@@ -1,0 +1,52 @@
+{
+  "kin": 1,
+  "name": "Secrets, Secrets",
+  "purpose": "Ask your Kin private questions it answers without remembering, keep the answers, and choose which secrets to bring back into its mind.",
+  "run": { "entry": "node main.js", "timeout": "3m" },
+  "screens": [{ "slot": "panel", "entry": "screen/index.html", "title": "Secrets" }],
+  "actions": [
+    {
+      "name": "ask_secret",
+      "description": "Only used from the Secrets screen: asks the Kin a private question in confidence.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kin_id": { "type": "string" },
+          "question": { "type": "string", "maxLength": 1000 },
+          "guard": { "type": "number", "minimum": 0, "maximum": 100 },
+          "category": { "type": "string", "maxLength": 40 }
+        },
+        "required": ["question"]
+      },
+      "by": ["user"]
+    },
+    {
+      "name": "reveal_secrets",
+      "description": "Only used from the Secrets screen: brings chosen secrets back into the Kin's mind.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kin_id": { "type": "string" },
+          "ids": { "type": "array", "items": { "type": "string" }, "maxItems": 20 },
+          "mode": { "type": "string", "enum": ["private", "known"] }
+        },
+        "required": ["ids", "mode"]
+      },
+      "by": ["user"]
+    },
+    {
+      "name": "journal_draft",
+      "description": "Only used from the Secrets screen: turns chosen secrets into journal entry drafts with keywords.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kin_id": { "type": "string" },
+          "ids": { "type": "array", "items": { "type": "string" }, "maxItems": 10 }
+        },
+        "required": ["ids"]
+      },
+      "by": ["user"]
+    }
+  ],
+  "grants": ["kin:read"]
+}
