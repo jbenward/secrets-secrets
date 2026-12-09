@@ -23,3 +23,12 @@ Dig into a backstory the Kin hasn't told you, find out what it really thinks, se
 ## Technical notes
 
 Uses `kin:read` only. Each ask, reveal or journal draft is one short run. Data: `secrets/<kin id>.json` in the program's folder. See `dev/HANDOFF.md` for design details.
+
+## Sending to Kindroid
+
+`kin send .` uploads everything committed in a repo, every branch included, so don't send this repo directly. `dev/publish.mjs` copies only the files the app runs from (`kin.json`, `main.js`, `package.json`, `README.md`, `src/`, `screen/`) into a fresh one-commit repo and sends that. `dev/` and `test/` stay on GitHub only.
+
+```
+node dev/publish.mjs --dry-run        # list what would be sent
+KIN_TOKEN=... node dev/publish.mjs    # send (needs kin.mjs in the repo root, /tmp/kincli, or KIN_CLI)
+```
