@@ -22,4 +22,4 @@ Dig into a backstory the Kin hasn't told you, find out what it really thinks, se
 
 ## Technical notes
 
-Uses `kin:read` only. Each ask, reveal or journal draft is one short run. Data: `secrets/<kin id>.json` in the program's folder. See `HANDOFF.md` for design details.
+Uses `kin:read` only. Each ask, reveal or journal draft is one short run. Data: `secrets/<kin id>.json` in the program's folder. See `dev/HANDOFF.md` for design details.
