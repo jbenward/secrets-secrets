@@ -127,7 +127,7 @@
   async function journal() {
     if (!selected.size || busy) return;
     const ids = [...selected].slice(0, 10);
-    setBusy(true); setStatus('Writing journal drafts with the Kin…', 'busy');
+    setBusy(true); setStatus('Writing journal drafts with the Kin (they are drafts only, you paste them into the journal)…', 'busy');
     const r = await Kin.action('journal_draft', { kin_id: kinId, ids });
     setBusy(false);
     if (!r.ok) return setStatus(r.summary || 'Could not draft.', 'bad');
@@ -144,11 +144,36 @@
       const t = document.createElement('input'); t.type = 'text'; t.value = it.journal.title; t.dataset.id = it.id; t.dataset.f = 'title';
       const k = document.createElement('input'); k.type = 'text'; k.value = (it.journal.keywords || []).join(', '); k.dataset.id = it.id; k.dataset.f = 'keywords';
       const e = document.createElement('textarea'); e.rows = 4; e.value = it.journal.entry; e.dataset.id = it.id; e.dataset.f = 'entry';
-      card.append(el('div', 'muted', 'Title'), t, el('div', 'muted', 'Keywords'), k, el('div', 'muted', 'Entry'), e);
+      const cp = el('button', '', 'Copy'); cp.addEventListener('click', () => copyText(draftText(card), cp));
+      card.append(el('div', 'muted', 'Title'), t, el('div', 'muted', 'Keywords'), k, el('div', 'muted', 'Entry'), e, cp);
       box.appendChild(card);
     });
     $('drafts').classList.remove('hidden');
     $('drafts').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function draftText(root) {
+    const v = (f) => (root.querySelector(`[data-f="${f}"]`) || {}).value || '';
+    return `Title: ${v('title')}\nKeywords: ${v('keywords')}\n\n${v('entry')}`;
+  }
+
+  async function copyText(text, btn) {
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch {}
+    if (!ok) { // clipboard API can be blocked in the frame: fall back to select + copy
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch {}
+      ta.remove();
+    }
+    const old = btn.textContent;
+    btn.textContent = ok ? 'Copied' : 'Copy failed: select the text in the boxes instead';
+    setTimeout(() => { btn.textContent = old; }, 2500);
+  }
+
+  function copyAll(btn) {
+    const text = [...document.querySelectorAll('#draftList .card')].map(draftText).join('\n\n---\n\n');
+    copyText(text, btn);
   }
 
   function collectDrafts() {
@@ -195,6 +220,7 @@
   $('modeKnown').addEventListener('click', () => { mode = 'known'; renderMode(); });
   $('reveal').addEventListener('click', reveal);
   $('journal').addEventListener('click', journal);
+  $('copyAll').addEventListener('click', (e) => copyAll(e.target));
   $('del').addEventListener('click', del);
   $('selectAll').addEventListener('click', () => { data.items.forEach((it) => selected.add(it.id)); renderHistory(); setBusy(busy); });
   $('clearSel').addEventListener('click', () => { selected.clear(); renderHistory(); setBusy(busy); });

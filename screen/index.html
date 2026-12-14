@@ -44,16 +44,16 @@
     <div class="muted" id="modeHelp"></div>
     <div class="row">
       <button id="reveal" class="primary">Send selected</button>
-      <button id="journal">Journal entry</button>
+      <button id="journal">Journal draft</button>
       <button id="del" class="danger">Delete selected</button>
     </div>
   </div>
 
   <div id="drafts" class="hidden">
     <div class="section-label"><span>Journal drafts</span><button class="link" id="closeDrafts">Close</button></div>
-    <p class="muted">Add these in Kindroid's journal for this Kin (Journal → new entry). Keywords are what make the entry come back to mind, so edit them freely.</p>
+    <p class="muted"><b>These are drafts only.</b> Kindroid doesn't let apps write to a Kin's journal, so nothing here is saved there. Tap Copy, then paste it into the Kin's journal yourself (Journal → new entry). Keywords are what make the entry come back to mind, so edit them freely.</p>
     <div id="draftList" class="stack"></div>
-    <div class="row" style="margin-top:8px"><button id="saveDrafts">Save edits</button><button id="downloadDrafts">Download as text</button></div>
+    <div class="row" style="margin-top:8px"><button id="copyAll">Copy all</button><button id="saveDrafts">Save edits</button><button id="downloadDrafts">Download as text</button></div>
   </div>
 </main>
 <script src="bridge.js"></script>
