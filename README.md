@@ -1,6 +1,6 @@
 # Secrets, Secrets
 
-> Every Kin has things it would only tell its oldest friend. Ask private questions that your Kin answers in confidence, then forgets being asked, so nothing lands in the chat. Keep the answers in a history. Then choose what comes back: let a secret slowly dawn on the Kin as its own realization, or tell it you found out and watch it squirm. Great for fear, crushes, guilt, grudges, backstory digging, or drama, and it can draft journal entries too. Handle with care.
+> Every Kin has things it would only tell its oldest friend. Ask private questions that your Kin answers in confidence, then forgets being asked, so nothing lands in the chat. Keep the answers in a history. Then choose what comes back: let a secret slowly dawn on the Kin as its own realization, or tell it you found out and watch it squirm. Great for fear, crushes, guilt, grudges, backstory digging, or drama, and it can draft journal entries for you to paste in. Handle with care.
 
 ## Basic usage
 
@@ -14,7 +14,7 @@
 - **Starters**: tap-to-fill questions for fears, crushes, guilt, grudges and more.
 - **History**: every answer, newest first, with its question tucked under it and a status badge (Hidden, Realized, You know).
 - **Send selected**: bring secrets back as a *private realization* (the Kin starts thinking about it on its own for about a week) or *You know* (the Kin is told you found out, and will likely bring it up).
-- **Journal entry**: the Kin writes a title, 3 to 5 keywords and a short entry for each ticked secret. Programs can't write Kindroid journals, so add the draft in the Kin's journal yourself to keep it for good.
+- **Journal draft**: the Kin writes a title, 3 to 5 keywords and a short entry for each ticked secret. Kindroid doesn't let apps write to a Kin's journal, so these are drafts only: tap **Copy** (or **Copy all**) and paste them into the Kin's journal yourself to keep them for good.
 
 ## How you might use it
 
