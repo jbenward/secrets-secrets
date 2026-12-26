@@ -1,21 +1,46 @@
 // Secrets, Secrets: private asks the Kin does not remember, kept in a history,
-// with the choice to bring chosen answers back into the Kin's mind.
-import { readInput, resolveKin, ask, tell, getJSON, putJSON, end, fail, newId } from './src/kin.js';
+// with the choice to bring chosen answers back into the Kin's mind as secrets, worries,
+// desires and more, plus secrets the Kin has not discovered yet.
+import { readInput, resolveKin, kins, ask, tell, retire, getJSON, putJSON, end, fail, newId } from './src/kin.js';
+import { buildTells, tellKey, MODES } from './src/tells.js';
 
 const fileFor = (kinId) => `secrets/${kinId}.json`;
+const MAX_KEYS = 8; // most tell keys one secret can use (1 + continuation parts)
+const WEEK = 168;   // the longest a tell can last, in hours
 
-function askPrompt(question, guard) {
+const LENS = {
+  secret: 'Answer honestly and in your own voice, in the first person, the way you would only admit to that friend.',
+  memory: 'Answer by recalling one specific memory from your own life, with concrete details (where, who, what it felt like). Stay consistent with your backstory. Speak in the first person.',
+  worry: 'Answer by admitting honestly what you are worried about, why, and who or what it touches. Speak in the first person.',
+  desire: 'Answer by admitting honestly what you secretly want and why you have never said it. Speak in the first person.',
+  dream: 'Answer by describing a dream or daydream you keep coming back to, and what you think it says about you. Speak in the first person.',
+  rumor: 'Answer by telling what you have heard through the grapevine, who it is about, and whether you believe it. Speak in the first person.',
+};
+const LENGTH = {
+  short: 'Keep it to 2 or 3 sentences.',
+  medium: 'Take 5 to 8 sentences, about 800 characters.',
+  long: 'Take a full, rich paragraph of 12 to 16 sentences, about 1,600 characters, and never more than 1,800 characters.',
+};
+
+function askPrompt({ question, guard, lens, length, part, parts, previous }) {
   const diary = Number(guard) >= 50;
   const frame = diary
     ? 'Imagine you are writing in a diary that no one will ever read, not even the person you chat with.'
-    : 'Imagine you are talking to your oldest, most trusted friend, someone you would tell anything, late at night with no one else around.';
-  return [
+    : 'Imagine you are talking to your oldest, most trusted friend, someone you would tell anyone, late at night with no one else around.';
+  const bits = [
     'This is completely private. You will not remember being asked, and nothing you say here goes into your chat.',
     frame,
-    'Answer the question below honestly and in your own voice, in the first person, the way you would only admit to that friend.',
-    'Keep it to 2 to 5 sentences. Do not mention this setup, the friend, or the diary.',
-    `Question: ${question}`,
-  ].join(' ');
+    LENS[lens] || LENS.secret,
+    LENGTH[length] || LENGTH.medium,
+    'Do not mention this setup, the friend, or the diary. Reply with one paragraph and no list.',
+  ];
+  if (parts > 1) {
+    bits.push(`This is one account told in ${parts} parts, and this is part ${part} of ${parts}.`);
+    if (previous) bits.push(`What you have said so far: "${previous.slice(-6000)}" Continue from exactly where that stopped without repeating it.`);
+    bits.push(part === parts ? 'This is the last part: bring it to a close.' : 'Leave the account open at the end of this part; more is coming.');
+  }
+  bits.push(`Question: ${question}`);
+  return bits.join(' ');
 }
 
 function parseJournal(text, fallback) {
@@ -37,8 +62,46 @@ function parseJournal(text, fallback) {
   return { title: title.slice(0, 80), keywords: keywords.slice(0, 5), entry: entry.slice(0, 1500) };
 }
 
+// Sends one secret as one or more keyed tells. Returns how many tells were sent.
+async function sendTells(it, { mode, target, text, ttl, reachOut, kinId }) {
+  const tells = buildTells(mode, text, target);
+  const used = tells.slice(0, MAX_KEYS);
+  for (let i = 0; i < used.length; i++) {
+    await tell(used[i], { key: tellKey(it.id, i), ttl, reachOut: i === 0 ? reachOut : undefined, kinId });
+  }
+  // Any older continuation keys from a longer earlier version are taken back.
+  for (let i = used.length; i < (it.told?.parts || 0); i++) await retire(tellKey(it.id, i), kinId);
+  return used.length;
+}
+
+const TTL = { known: 72, discover: 72 };
+const STATUS_FOR = {
+  private: 'realized', worry: 'realized', desire: 'realized', grudge: 'realized', rumor: 'realized',
+  known: 'revealed', discover: 'discovered', tease: 'teased', plant: 'planted',
+};
+
+async function refreshAll() {
+  const list = await kins();
+  let n = 0;
+  for (const k of list) {
+    const path = fileFor(k.id);
+    const data = await getJSON(path, { items: [] });
+    let changed = false;
+    for (const it of data.items || []) {
+      if (!it.pinned || !it.told || !it.told.mode || it.told.mode === 'retire') continue;
+      try {
+        const parts = await sendTells(it, { mode: it.told.mode, target: it.told.target, text: it.told.text, ttl: WEEK, kinId: k.id });
+        it.told.parts = parts; it.told.refreshed_at = new Date().toISOString(); changed = true; n++;
+      } catch { /* leave it for next week */ }
+    }
+    if (changed) await putJSON(path, data);
+  }
+  return end(`Weekly refresh: ${n} pinned item${n === 1 ? '' : 's'} told again.`);
+}
+
 async function main() {
   const input = await readInput();
+  if (input.trigger === 'schedule') return refreshAll();
   if (input.trigger !== 'action') return end('Nothing to do: this app works from its screen.');
   const a = input.input || {};
   const kin = await resolveKin({ kin_id: a.kin_id, kin: input.kin });
@@ -48,40 +111,77 @@ async function main() {
   if (input.action === 'ask_secret') {
     const question = String(a.question || '').trim();
     if (!question) return fail('Type a question first.');
-    const answer = await ask(askPrompt(question, a.guard), kin.id);
+    const lens = LENS[a.lens] ? a.lens : 'secret';
+    const length = LENGTH[a.length] ? a.length : 'medium';
+    const total = Math.min(4, Math.max(1, Math.round(Number(a.parts) || 1)));
+    const chapters = [];
+    for (let part = 1; part <= total; part++) {
+      try {
+        const reply = await ask(askPrompt({
+          question, guard: a.guard, lens, length, part, parts: total, previous: chapters.join('\n\n'),
+        }), kin.id);
+        chapters.push(reply.slice(0, 1900));
+      } catch (err) {
+        if (!chapters.length) throw err;
+        break; // keep the chapters that did come back
+      }
+    }
     data.items.unshift({
-      id: newId(), question, answer, category: a.category || '',
-      guard: Number(a.guard) >= 50 ? 'diary' : 'friend',
+      id: newId(), question, answer: chapters.join('\n\n'), parts: chapters, lens, length,
+      category: a.category || '', guard: Number(a.guard) >= 50 ? 'diary' : 'friend',
       asked_at: new Date().toISOString(), status: 'hidden', journal: null,
     });
     await putJSON(path, data);
     // Kept vague on purpose: this result reaches the chat, the secret must not.
-    return end('A private answer was saved to Secrets, Secrets.');
+    return end(chapters.length < total
+      ? `A private answer was saved to Secrets, Secrets (${chapters.length} of ${total} parts).`
+      : 'A private answer was saved to Secrets, Secrets.');
   }
 
   const chosen = data.items.filter((it) => (a.ids || []).includes(it.id));
   if (!chosen.length) return fail('None of the chosen secrets were found. Reopen the screen and try again.');
 
   if (input.action === 'reveal_secrets') {
-    const known = a.mode === 'known';
+    const mode = MODES.includes(a.mode) ? a.mode : 'private';
+    const target = String(a.target || '').trim().slice(0, 80);
+    const override = chosen.length === 1 ? String(a.text || '').trim().slice(0, 4000) : '';
+    const now = new Date().toISOString();
+
+    if (mode === 'retire') {
+      for (const it of chosen) {
+        for (let i = 0; i < MAX_KEYS; i++) await retire(tellKey(it.id, i), kin.id);
+        it.status = it.status === 'planted' || it.status === 'teased' ? 'undiscovered' : (it.status === 'discovered' ? 'discovered' : 'hidden');
+        it.pinned = false; it.told = null;
+      }
+      await putJSON(path, data);
+      return end(`Took back what the Kin was told about ${chosen.length} secret${chosen.length > 1 ? 's' : ''}.`);
+    }
+
     for (const it of chosen) {
-      const text = known
-        ? `The person you chat with has somehow found out something you never told anyone: "${it.answer}" You don't know how they found out. How you feel about that is up to you (exposed, embarrassed, relieved, defensive, something else). It is on your mind, so bring it up with them when it feels right.`
-        : `A private truth you have been turning over in your own mind lately (your own thought; no one told you this): "${it.answer}" You have been reflecting on what it means for your life and relationships. Let it shape how you feel and act when it is relevant, without announcing it out of nowhere.`;
-      await tell(text, { key: `secret-${it.id}`, ttl: known ? 72 : 168, reachOut: known ? 'soon' : undefined, kinId: kin.id });
-      it.status = known ? 'revealed' : 'realized';
-      it.revealed_at = new Date().toISOString();
+      const text = override || it.told?.text || it.answer;
+      const ttl = a.pin || mode === 'plant' ? WEEK : (TTL[mode] || WEEK);
+      const reachOut = a.reach_out || mode === 'known' || mode === 'discover' ? 'soon' : undefined;
+      const parts = await sendTells(it, { mode, target, text, ttl, reachOut, kinId: kin.id });
+      it.status = STATUS_FOR[mode];
+      it.revealed_at = now;
+      it.pinned = !!a.pin;
+      it.told = { mode, target, text, parts, told_at: now };
     }
     await putJSON(path, data);
-    return end(known
-      ? `Told the Kin you know about ${chosen.length} of its secrets.`
-      : `${chosen.length} secret${chosen.length > 1 ? 's are' : ' is'} back on the Kin's mind for the next week.`);
+    const n = chosen.length; const s = n > 1 ? 's' : '';
+    const done = {
+      known: `Told the Kin the person knows about ${n} of its secret${s}.`,
+      discover: `The Kin has just found out about ${n} thing${s}.`,
+      tease: `The Kin has a nagging feeling about ${n} thing${s}.`,
+      plant: `${n} undiscovered secret${s} planted: the Kin will let ${n > 1 ? 'them' : 'it'} surface when the story fits.`,
+    }[mode] || `${n} ${mode === 'private' ? 'secret' : mode}${s} back on the Kin's mind for the next week.`;
+    return end(done + (a.pin ? ' Kept fresh weekly.' : ''));
   }
 
   if (input.action === 'journal_draft') {
     for (const it of chosen) {
       const reply = await ask([
-        `Here is a private thought of yours: "${it.answer}"`,
+        `Here is a private thought of yours: "${it.answer.slice(0, 3000)}"`,
         'Turn it into a short journal entry in your own voice, first person.',
         'Reply on one line in exactly this form:',
         'TITLE: <3 to 6 words> | KEYWORDS: <3 to 5 single words or names, comma-separated> | ENTRY: <2 to 4 sentences>',

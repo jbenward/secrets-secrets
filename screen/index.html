@@ -20,6 +20,16 @@
       <input id="guard" type="range" min="0" max="100" value="25" aria-label="Guard level">
       <div class="row muted" style="justify-content:space-between"><span>Oldest friend</span><span>Diary no one reads</span></div>
     </div>
+    <div class="row">
+      <label class="field">Kind<select id="lens" aria-label="Kind of question">
+        <option value="secret">Secret</option><option value="memory">Memory</option><option value="worry">Worry</option>
+        <option value="desire">Desire</option><option value="dream">Dream</option><option value="rumor">Rumor</option></select></label>
+      <label class="field">Length<select id="length" aria-label="Answer length">
+        <option value="short">Short</option><option value="medium" selected>Medium</option><option value="long">Long</option></select></label>
+      <label class="field">Parts<select id="parts" aria-label="Number of parts">
+        <option value="1">1 part</option><option value="2">2 parts</option><option value="3">3 parts</option><option value="4">4 parts</option></select></label>
+    </div>
+    <div class="muted" id="askHelp"></div>
     <div class="row" id="starters"></div>
     <div class="row">
       <textarea id="question" class="grow" rows="2" placeholder="Ask something they would never tell anyone…"></textarea>
@@ -28,21 +38,43 @@
     <div class="status" id="status"><span class="dot" id="statusDot"></span><span id="statusText">Pick a Kin and ask a question.</span></div>
   </div>
 
+  <details class="card" id="addBox">
+    <summary><b>Write your own</b> <span class="muted">(a secret you invent, including ones the Kin hasn't discovered)</span></summary>
+    <div class="stack" style="margin-top:8px">
+      <textarea id="ownText" rows="3" placeholder="e.g. Her sister secretly borrowed and never returned a bunch of her clothes."></textarea>
+      <input id="ownTarget" type="text" maxlength="80" placeholder="Who is it about? (optional)">
+      <label class="inline"><input id="ownUnknown" type="checkbox" checked><span>The Kin doesn't know this yet (undiscovered)</span></label>
+      <div class="row" style="justify-content:flex-end"><button id="ownAdd" class="primary">Add to history</button></div>
+    </div>
+  </details>
+
   <div class="section-label"><span id="historyLabel">History</span>
     <span class="row"><button class="link" id="selectAll">Select all</button><button class="link" id="clearSel">Clear</button></span>
   </div>
   <div id="history" class="stack"></div>
 
-  <div class="sticky-actions stack">
+  <div class="stack bring" style="margin-top:12px">
     <div class="row">
-      <span>Bring back as</span>
-      <span class="seg" role="group" aria-label="How to bring secrets back">
-        <button id="modePrivate" class="on">Private realization</button>
-        <button id="modeKnown">You know</button>
-      </span>
+      <label class="field grow">Bring back as<select id="bringMode" aria-label="How to bring secrets back">
+        <optgroup label="The Kin's own mind">
+          <option value="private">Private realization</option><option value="worry">Worry</option><option value="desire">Desire</option>
+          <option value="grudge">Grudge</option><option value="rumor">Rumor</option></optgroup>
+        <optgroup label="Someone found out">
+          <option value="known">You know</option></optgroup>
+        <optgroup label="Not discovered yet">
+          <option value="plant">Let it surface by itself</option><option value="tease">Tease (something feels off)</option>
+          <option value="discover">Discover it now</option></optgroup>
+        <optgroup label="Undo"><option value="retire">Take it back</option></optgroup>
+      </select></label>
+      <label class="field grow" id="targetBox">Who<input id="target" type="text" maxlength="80"></label>
     </div>
     <div class="muted" id="modeHelp"></div>
+    <div id="textBox"><div class="muted">Wording (only for a single selected secret; you can edit it first)</div><textarea id="bringText" rows="3"></textarea></div>
     <div class="row">
+      <label class="inline"><input id="reachOut" type="checkbox"><span>Let the Kin message me about it</span></label>
+      <label class="inline"><input id="pin" type="checkbox"><span>Keep fresh weekly</span></label>
+    </div>
+    <div class="row sticky-actions">
       <button id="reveal" class="primary">Send selected</button>
       <button id="journal">Journal draft</button>
       <button id="del" class="danger">Delete selected</button>

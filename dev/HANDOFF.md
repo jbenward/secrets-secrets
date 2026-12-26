@@ -104,6 +104,14 @@ Newest is first. The screen deletes items by writing this file itself.
 6. **`files.read` body:** in the screen, is it always a string? `bridge.js` also handles a Blob.
 7. **Reveal chat output:** does a screen-started action's result show up in the chat? If it does, make sure the reveal and journal results read fine there.
 
+## Update 2026-12-26 (branch claude/project-thread-00gtlo)
+
+- Limits (guide): `kin ask` answer ~1,900 chars; `kin tell` 1,000 chars, up to 7 days. `src/tells.js` splits long text at sentences into keyed tells (`secret-<id>`, `secret-<id>-2`...) and `retire` withdraws them with `--ttl 0`.
+- `ask_secret` takes `lens`, `length`, `parts` (chapters, chained in one run). Items keep `parts`, `lens`, `told {mode,target,text,parts}`, `pinned`.
+- `reveal_secrets` modes: private, known, worry, desire, grudge, rumor, discover, tease, plant, retire, with `target`, `text`, `reach_out`, `pin`. Undiscovered items are written from the screen (status `undiscovered`).
+- Schedule trigger `0 4 * * 1` re-tells pinned items (no model call).
+- Unverified on a real run: how well a Kin holds back a planted secret, whether the schedule trigger needs new approval.
+
 ## Ideas not built yet (from the proposal)
 
 - **Re-ask later:** ask the same question a month on and show both answers side by side.

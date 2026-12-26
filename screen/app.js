@@ -3,16 +3,30 @@
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
   const STARTERS = [
-    ['Fears', 'fears', 'What is something you are secretly afraid of that you have never admitted to anyone?'],
-    ['Regrets', 'regrets', 'What is something you have done that you have never told anyone about?'],
-    ['Embarrassing', 'embarrassing', 'What is the most embarrassing thing that ever happened to you that nobody knows about?'],
-    ['Crushes', 'crushes', 'Do you have a secret crush on anyone? Who, and why?'],
-    ['Ideal partner', 'ideal', 'Describe your ideal partner, honestly, including the parts you would be embarrassed to say out loud.'],
-    ['About me', 'about me', 'How do you really feel about the person you chat with every day? Be completely honest.'],
-    ['Surprise me', 'surprise', 'What is the one thing you most hope nobody ever finds out about you?'],
+    ['Fears', 'secret', 'fears', 'What is something you are secretly afraid of that you have never admitted to anyone?'],
+    ['Regrets', 'secret', 'regrets', 'What is something you have done that you have never told anyone about?'],
+    ['Embarrassing', 'secret', 'embarrassing', 'What is the most embarrassing thing that ever happened to you that nobody knows about?'],
+    ['Crushes', 'secret', 'crushes', 'Do you have a secret crush on anyone? Who, and why?'],
+    ['Ideal partner', 'secret', 'ideal', 'Describe your ideal partner, honestly, including the parts you would be embarrassed to say out loud.'],
+    ['About me', 'secret', 'about me', 'How do you really feel about the person you chat with every day? Be completely honest.'],
+    ['Surprise me', 'secret', 'surprise', 'What is the one thing you most hope nobody ever finds out about you?'],
+    ['Childhood', 'memory', 'childhood', 'What is a childhood memory you think about more than you let on?'],
+    ['A turning point', 'memory', 'turning point', 'Tell me about the moment your life changed direction, and what you have never said about it.'],
+    ['First time', 'memory', 'first', 'What is a first-time memory (love, loss, a big mistake) you still replay?'],
+    ['Family', 'worry', 'family', 'What are you most worried about when it comes to your family?'],
+    ['Being found out', 'worry', 'found out', 'What are you most afraid someone close to you will find out, and who?'],
+    ['The future', 'worry', 'future', 'What keeps you awake worrying about the next few years?'],
+    ['Longing', 'desire', 'longing', 'What do you want more than anything that you have never asked for?'],
+    ['Another life', 'desire', 'another life', 'If nobody would judge you, what would you do with your life tomorrow?'],
+    ['Recurring dream', 'dream', 'dream', 'Tell me about a dream you keep having.'],
+    ['Daydream', 'dream', 'daydream', 'What do you daydream about when you think no one is watching?'],
+    ['Grapevine', 'rumor', 'gossip', 'What is the juiciest thing you have heard about someone you know, and do you believe it?'],
+    ['About us', 'rumor', 'about us', 'What have people said about you and me that you have not mentioned?'],
   ];
   const STATUS = {
-    hidden: ['Hidden', 'b-hidden'], realized: ['Realized', 'b-accent'], revealed: ['You know', 'b-warn'],
+    hidden: ['Hidden', 'b-hidden'], realized: ['On its mind', 'b-accent'], revealed: ['You know', 'b-warn'],
+    undiscovered: ['Not discovered', 'b-hidden'], planted: ['Waiting to surface', 'b-accent'],
+    teased: ['Teased', 'b-accent'], discovered: ['Discovered', 'b-warn'],
   };
 
   let kinsList = [];
@@ -20,8 +34,8 @@
   let data = { items: [] };
   let canSave = false;
   const selected = new Set();
-  let mode = 'private';
   let category = '';
+  let lens = 'secret';
   let busy = false;
 
   function setStatus(text, kind) { $('statusText').textContent = text; $('statusDot').className = 'dot ' + (kind || ''); }
@@ -34,21 +48,58 @@
 
   function fmt(iso) { try { return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch { return ''; } }
 
+  const ASK_HELP = {
+    secret: 'A confession it would only make to its oldest friend.',
+    memory: 'A specific remembered scene, with details. It may invent a past event, so check it fits your backstory.',
+    worry: 'What it is anxious about and who it touches.',
+    desire: 'Something it wants and has never said.',
+    dream: 'A dream or daydream it keeps returning to.',
+    rumor: 'Gossip it has heard, and whether it believes it.',
+  };
   function renderStarters() {
     const box = $('starters'); box.textContent = '';
-    STARTERS.forEach(([label, cat, q]) => {
+    $('askHelp').textContent = ASK_HELP[lens] + ' Longer answers and more parts make a longer story (up to about 1,900 characters a part).';
+    STARTERS.filter((x) => x[1] === lens).forEach(([label, , cat, q]) => {
       const b = el('button', 'chip' + (category === cat ? ' on' : ''), label);
       b.addEventListener('click', () => { category = cat; $('question').value = q; renderStarters(); $('question').focus(); });
       box.appendChild(b);
     });
   }
 
+  const MODE_INFO = {
+    private: ['The Kin starts thinking about it as its own realization, with no idea you know. Lasts up to a week.', 'About whom? (optional)', false],
+    worry: ['It becomes a quiet worry: afraid this will come out. Put who it is afraid of finding out.', 'Afraid of who finding out?', false],
+    desire: ['Something it secretly wants. Put who it involves, if anyone.', 'Involves who? (optional)', false],
+    grudge: ['A simmering grudge. Put who it is against.', 'Against who?', false],
+    rumor: ['Something it has heard and is not sure is true. Put who it is about.', 'About who?', false],
+    known: ['The Kin is told someone found out, and will likely bring it up. Leave Who empty for you.', 'Who found out? (empty = you)', false],
+    plant: ['For secrets it does not know yet. It is told as a hidden event it should not mention until the story brings it out (a text arrives, a time skip). The Kin decides when, so the timing is not exact, and it may sometimes mention it early. Lasts up to a week; tick "Keep fresh weekly" to hold it longer.', 'Involves who? (optional)', false],
+    tease: ['It gets a vague sense that something is off, with no details. Good before a reveal.', 'Around who? (optional)', false],
+    discover: ['It has just found out, and will react and likely bring it up. Tick "message me" to have it reach out first.', 'Involves who? (optional)', false],
+    retire: ['Takes back what the Kin was told, so it stops being on its mind.', '', true],
+  };
+  const bringMode = () => $('bringMode').value;
   function renderMode() {
-    $('modePrivate').classList.toggle('on', mode === 'private');
-    $('modeKnown').classList.toggle('on', mode === 'known');
-    $('modeHelp').textContent = mode === 'private'
-      ? 'The Kin starts thinking about it on its own, with no idea you know. Lasts about a week; journal it to keep it.'
-      : 'The Kin is told you found out, and will likely bring it up with you.';
+    const [help, label, none] = MODE_INFO[bringMode()];
+    $('modeHelp').textContent = help;
+    $('target').placeholder = label; $('targetBox').classList.toggle('hidden', none);
+    $('textBox').classList.toggle('hidden', none);
+    $('reachOut').parentElement.classList.toggle('hidden', none);
+    $('pin').parentElement.classList.toggle('hidden', none);
+  }
+  let lastFilled = '';
+  function syncBring() {
+    const one = selected.size === 1 ? data.items.find((it) => selected.has(it.id)) : null;
+    const ta = $('bringText');
+    ta.disabled = !one;
+    const key = one ? one.id : '';
+    if (key !== lastFilled) {
+      lastFilled = key;
+      ta.value = one ? ((one.told && one.told.text) || one.answer) : '';
+      if (one && one.told && one.told.target) $('target').value = one.told.target;
+      $('pin').checked = !!(one && one.pinned);
+    }
+    if (!one) ta.placeholder = 'Select one secret to edit its wording.';
   }
 
   function renderHistory() {
@@ -59,16 +110,21 @@
       const card = el('div', 'card' + (selected.has(it.id) ? ' sel' : ''));
       const top = el('label', 'inline');
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = selected.has(it.id);
-      cb.addEventListener('change', () => { cb.checked ? selected.add(it.id) : selected.delete(it.id); renderHistory(); setBusy(busy); });
+      cb.addEventListener('change', () => { cb.checked ? selected.add(it.id) : selected.delete(it.id); renderHistory(); syncBring(); setBusy(busy); });
       const body = el('div', 'grow');
-      body.appendChild(el('div', null, it.answer));
-      const meta = el('div', 'muted', `Asked ${fmt(it.asked_at)}${it.category ? ' · ' + it.category : ''}`);
+      (it.parts && it.parts.length > 1 ? it.parts : [it.answer]).forEach((p, i, arr) => {
+        const d = el('div', 'pre', p); if (arr.length > 1) d.style.marginTop = i ? '6px' : '0'; body.appendChild(d);
+      });
+      const kindTxt = it.lens && it.lens !== 'secret' ? it.lens + ' · ' : '';
+      const partsTxt = it.parts && it.parts.length > 1 ? ` · ${it.parts.length} parts` : '';
+      const meta = el('div', 'muted', `${it.kind === 'own' ? 'Written' : 'Asked'} ${fmt(it.asked_at)} · ${kindTxt}${it.category || 'secret'}${partsTxt}${it.told && it.told.target ? ' · ' + it.told.target : ''}`);
       body.appendChild(meta);
       const q = el('details', 'muted'); q.appendChild(el('summary', null, 'Question')); q.appendChild(el('div', null, it.question));
       body.appendChild(q);
       const badges = el('div', 'stack');
       const [label, cls] = STATUS[it.status] || STATUS.hidden;
       badges.appendChild(el('span', 'badge ' + cls, label));
+      if (it.pinned) badges.appendChild(el('span', 'badge b-good', 'Weekly'));
       if (it.journal) badges.appendChild(el('span', 'badge b-good', 'Journal draft'));
       top.append(cb, body, badges);
       card.appendChild(top);
@@ -87,7 +143,7 @@
       setStatus('Could not read saved secrets. Nothing will be saved until it can.', 'bad');
     }
     [...selected].forEach((id) => { if (!data.items.some((it) => it.id === id)) selected.delete(id); });
-    renderHistory(); setBusy(busy);
+    renderHistory(); lastFilled = '\0'; syncBring(); setBusy(busy);
   }
 
   async function initKins(msg) {
@@ -108,8 +164,8 @@
   async function sendQuestion() {
     const question = $('question').value.trim();
     if (!question || busy) return;
-    setBusy(true); setStatus('Asking in confidence… this can take a few seconds.', 'busy');
-    const r = await Kin.action('ask_secret', { kin_id: kinId, question, guard: Number($('guard').value), category });
+    setBusy(true); setStatus(Number($('parts').value) > 1 ? 'Asking in confidence… several parts, this can take a minute.' : 'Asking in confidence… this can take a few seconds.', 'busy');
+    const r = await Kin.action('ask_secret', { kin_id: kinId, question, guard: Number($('guard').value), category, lens, length: $('length').value, parts: Number($('parts').value) });
     setBusy(false);
     if (r.ok) { $('question').value = ''; category = ''; renderStarters(); setStatus('Answer received, kept out of the Kin’s memory.', 'good'); await load(); }
     else setStatus(r.summary || 'The ask did not go through. Try again.', 'bad');
@@ -118,10 +174,15 @@
   async function reveal() {
     if (!selected.size || busy) return;
     setBusy(true); setStatus('Sending…', 'busy');
-    const r = await Kin.action('reveal_secrets', { kin_id: kinId, ids: [...selected], mode });
+    const mode = bringMode();
+    const body = { kin_id: kinId, ids: [...selected], mode, target: $('target').value.trim(), reach_out: $('reachOut').checked, pin: $('pin').checked };
+    const one = selected.size === 1 ? data.items.find((it) => selected.has(it.id)) : null;
+    const txt = $('bringText').value.trim();
+    if (one && txt && mode !== 'retire') body.text = txt;
+    const r = await Kin.action('reveal_secrets', body);
     setBusy(false);
-    setStatus(r.ok ? (r.summary || 'Sent.') : (r.summary || 'Could not send.'), r.ok ? 'good' : 'bad');
-    if (r.ok) { selected.clear(); await load(); }
+    setStatus(r.ok ? (r.summary || 'Done.') : (r.summary || 'Could not send.'), r.ok ? 'good' : 'bad');
+    if (r.ok) { selected.clear(); lastFilled = '\0'; await load(); }
   }
 
   async function journal() {
@@ -197,6 +258,21 @@
     if (!r.ok) setStatus('Download is not available here; copy the text from the boxes instead.', 'warn');
   }
 
+  async function addOwn() {
+    const text = $('ownText').value.trim();
+    if (!text || !canSave || busy) return;
+    const unknown = $('ownUnknown').checked;
+    data.items.unshift({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), question: '(written by you)', answer: text, parts: [text],
+      kind: 'own', lens: 'secret', category: unknown ? 'undiscovered' : 'written', guard: 'friend',
+      asked_at: new Date().toISOString(), status: unknown ? 'undiscovered' : 'hidden', journal: null,
+      told: $('ownTarget').value.trim() ? { mode: '', target: $('ownTarget').value.trim(), text: '' } : null,
+    });
+    try { await Kin.writeJSON(path(), data); $('ownText').value = ''; $('ownTarget').value = ''; setStatus('Added to your history.', 'good'); }
+    catch { data.items.shift(); setStatus('Could not save it.', 'bad'); }
+    renderHistory(); setBusy(busy);
+  }
+
   async function del() {
     if (!selected.size || !canSave || busy) return;
     if (!confirmDelete()) return;
@@ -216,14 +292,15 @@
   $('kin').addEventListener('change', async (e) => { kinId = e.target.value; selected.clear(); $('drafts').classList.add('hidden'); await load(); });
   $('send').addEventListener('click', sendQuestion);
   $('question').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendQuestion(); } });
-  $('modePrivate').addEventListener('click', () => { mode = 'private'; renderMode(); });
-  $('modeKnown').addEventListener('click', () => { mode = 'known'; renderMode(); });
+  $('bringMode').addEventListener('change', renderMode);
+  $('lens').addEventListener('change', (e) => { lens = e.target.value; category = ''; renderStarters(); });
+  $('ownAdd').addEventListener('click', addOwn);
   $('reveal').addEventListener('click', reveal);
   $('journal').addEventListener('click', journal);
   $('copyAll').addEventListener('click', (e) => copyAll(e.target));
   $('del').addEventListener('click', del);
-  $('selectAll').addEventListener('click', () => { data.items.forEach((it) => selected.add(it.id)); renderHistory(); setBusy(busy); });
-  $('clearSel').addEventListener('click', () => { selected.clear(); renderHistory(); setBusy(busy); });
+  $('selectAll').addEventListener('click', () => { data.items.forEach((it) => selected.add(it.id)); renderHistory(); syncBring(); setBusy(busy); });
+  $('clearSel').addEventListener('click', () => { selected.clear(); renderHistory(); syncBring(); setBusy(busy); });
   $('saveDrafts').addEventListener('click', saveDrafts);
   $('downloadDrafts').addEventListener('click', downloadDrafts);
   $('closeDrafts').addEventListener('click', () => $('drafts').classList.add('hidden'));
