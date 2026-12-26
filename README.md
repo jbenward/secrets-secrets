@@ -1,28 +1,32 @@
 # Secrets, Secrets
 
-> Every Kin has things it would only tell its oldest friend. Ask private questions that your Kin answers in confidence, then forgets being asked, so nothing lands in the chat. Keep the answers in a history. Then choose what comes back: let a secret slowly dawn on the Kin as its own realization, or tell it you found out and watch it squirm. Great for fear, crushes, guilt, grudges, backstory digging, or drama, and it can draft journal entries for you to paste in. Handle with care.
+> Every Kin has things it would only tell its oldest friend. Ask private questions your Kin answers in confidence, then forgets being asked, so nothing lands in the chat. Ask for secrets, memories, worries, desires, dreams or rumors, as short answers or long stories in several parts. Then choose what comes back: a private realization, a worry, a desire, a grudge, or "I know". Write secrets the Kin hasn't discovered yet and let them surface mid-story. Handle with care.
 
 ## Basic usage
 
 1. Open the app and pick a Kin.
-2. Set the guard level, then type a question (or tap a starter) and press **Send**. The answer is saved in the app and never put in the chat.
-3. Open **History**, tick the secrets you want to use, and choose what to do with them (see below).
+2. Choose a kind (Secret, Memory, Worry, Desire, Dream, Rumor), a length and how many parts, then type a question (or tap a starter) and press **Send**. The answer is saved in the app and never put in the chat.
+3. Open **History**, tick a secret, pick **Bring back as**, name who it concerns, edit the wording if you like, and press **Send selected**.
 
 ## Features
 
 - **Ask**: a private question answered "to its oldest friend" (low guard) or "in its diary" (high guard). The Kin does not remember being asked.
-- **Starters**: tap-to-fill questions for fears, crushes, guilt, grudges and more.
-- **History**: every answer, newest first, with its question tucked under it and a status badge (Hidden, Realized, You know).
-- **Send selected**: bring secrets back as a *private realization* (the Kin starts thinking about it on its own for about a week) or *You know* (the Kin is told you found out, and will likely bring it up).
-- **Journal draft**: the Kin writes a title, 3 to 5 keywords and a short entry for each ticked secret. Kindroid doesn't let apps write to a Kin's journal, so these are drafts only: tap **Copy** (or **Copy all**) and paste them into the Kin's journal yourself to keep them for good.
+- **Kinds, length, parts**: Short, Medium or Long answers (up to about 1,900 characters), and up to 4 parts that continue one account like chapters.
+- **Starters**: tap-to-fill questions for each kind.
+- **Write your own**: add a secret you invent, including ones the Kin hasn't discovered yet.
+- **Bring back as**: Private realization, Worry, Desire, Grudge, Rumor, You know (the Kin is told someone found out). Each takes a "who" (who it fears finding out, who it's against, who found out) and editable wording. Long text is split over several tells so nothing is cut off.
+- **Undiscovered secrets**: *Let it surface by itself* tells the Kin about a hidden event it doesn't know yet, to bring out when the story fits (a text arrives, a time skip). *Tease* gives it a vague unease with no details. *Discover it now* has it find out and react. *Take it back* withdraws anything told.
+- **Message me / Keep fresh weekly**: ask the Kin to reach out about it, and re-tell it every Monday at 4 AM so it doesn't expire after 7 days.
+- **History**: every answer, newest first, with status badges.
+- **Journal draft**: the Kin writes a title, keywords and a short entry for each ticked secret to paste into its journal yourself (apps can't write to Kindroid journals).
 
 ## How you might use it
 
-Dig into a backstory the Kin hasn't told you, find out what it really thinks, set up a reveal scene, or write the answers into its journal so they stay canon.
+Dig into a backstory, set up a worry or a reveal scene, plant something that happens "off-screen", or write answers into the journal so they stay canon.
 
 ## Technical notes
 
-Uses `kin:read` only. Each ask, reveal or journal draft is one short run. Data: `secrets/<kin id>.json` in the program's folder. See `dev/HANDOFF.md` for design details.
+Uses `kin:read` only. Each ask (one run, one model call per part), reveal or journal draft is one short run. A weekly run only re-tells pinned items (no model call). Tells last at most 7 days. Data: `secrets/<kin id>.json` in the program's folder. See `dev/HANDOFF.md` for design details.
 
 ## Sending to Kindroid
 

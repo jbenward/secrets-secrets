@@ -102,6 +102,13 @@ export async function tell(text, { key, ttl, reachOut, kinId } = {}) {
   return kin(args);
 }
 
+// Takes back what was told under a key (a tell with ttl 0). A key that was never used is fine.
+export async function retire(key, kinId) {
+  const args = ['tell', '--key', key.replace(/[^A-Za-z0-9._-]/g, '').slice(0, 40), '--ttl', '0'];
+  if (kinId) args.push('--kin', kinId);
+  try { await kin(args); } catch { /* nothing to take back */ }
+}
+
 // Recent chat lines. The exact JSON shape is read defensively.
 export async function chat(days, kinId) {
   const args = ['chat', '--days', String(days)];
