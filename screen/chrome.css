@@ -1,0 +1,66 @@
+/* Shared look for all Kin apps. Keep this file identical in every app.
+   One palette, one header, one status pill, one tab bar. App style.css adds only what is specific to the app. */
+:root {
+  --bg: #f7f6f3; --card: #ffffff; --ink: #1d1c1a; --muted: #6b6862; --line: #e2dfd8; --tint: #f1efeb;
+  --accent: #7a4cd9; --accent-soft: #efe8fc; --warn: #b4541c; --warn-soft: #fbeee3; --good: #2f7d4f; --good-soft: #e3f3e8;
+  --bad: #c2412d; --bad-soft: #fbe9e6; --hid: #d9663a; --hid-soft: #fbe8df; --off: #b9b5ad;
+  --radius: 10px; --maxw: 1100px;
+  /* older names some apps still use */
+  --panel: var(--card); --text: var(--ink);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141317; --card: #1e1c22; --ink: #ecebf0; --muted: #a09ca8; --line: #34313a; --tint: #26232b;
+    --accent: #a98bf5; --accent-soft: #2c2540; --warn: #f0965d; --warn-soft: #3a2a1d; --good: #6fcf97; --good-soft: #1f3327;
+    --bad: #ec7a66; --bad-soft: #3a211d; --hid: #ec8c64; --hid-soft: #3c2820; --off: #5e5a64;
+  }
+}
+
+/* ---- Header ---- */
+.top { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); }
+.hdr { max-width: var(--maxw); margin: 0 auto; padding: 8px 12px 0; }
+.hdr-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 16px; }
+.hdr-id { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.hdr h1 { font-size: 18px; margin: 0; white-space: nowrap; }
+.picks { display: grid; gap: 4px; flex: 1 1 240px; max-width: 420px; }
+.pick { display: grid; grid-template-columns: 78px 1fr; align-items: center; gap: 8px; margin: 0; }
+.pick > span { font-size: 12px; font-weight: 700; color: var(--muted); text-align: right; white-space: nowrap; }
+.pick select { width: 100%; min-width: 0; }
+@media (min-width: 820px) {
+  .picks { grid-auto-flow: column; grid-auto-columns: 1fr; max-width: 640px; gap: 12px; flex: 0 1 640px; }
+  .pick { grid-template-columns: auto 1fr; }
+}
+.statpill { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--tint); border-radius: 999px; padding: 3px 12px 3px 9px; font-size: 13px; font-weight: 600; max-width: 100%; }
+.statpill i { width: 11px; height: 11px; border-radius: 50%; background: var(--off); flex: none; }
+.statpill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.statpill.ok { background: var(--good-soft); border-color: var(--good); color: var(--good); } .statpill.ok i { background: var(--good); }
+.statpill.busy { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); } .statpill.busy i { background: var(--accent); animation: kpulse 1s infinite alternate; }
+.statpill.wait { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); } .statpill.wait i { background: var(--warn); }
+.statpill.bad { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); } .statpill.bad i { background: var(--bad); }
+.statpill.off { color: var(--muted); }
+@keyframes kpulse { from { opacity: .3; } to { opacity: 1; } }
+.tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin-top: 4px; }
+.tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 12px 8px; color: var(--muted); white-space: nowrap; cursor: pointer; font-size: 15px; }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 700; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ---- Page ---- */
+main { max-width: var(--maxw); margin: 0 auto; padding: 12px; }
+.pane[hidden] { display: none; }
+.cols { display: grid; gap: 12px 18px; align-items: start; }
+@media (min-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* ---- Common parts ---- */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 12px; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.howto h2 { font-size: 17px; margin: 4px 0 8px; }
+.howto ol, .howto ul { margin: 0 0 8px; padding-left: 22px; }
+.howto li { margin: 4px 0; }
+.howto .suite { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 8px 0; }
+.howto .suite div { background: var(--tint); border-radius: 8px; padding: 8px 10px; font-size: 14px; }
+.howto .suite b { display: block; }
+.howto .suite .me { outline: 2px solid var(--accent); }
