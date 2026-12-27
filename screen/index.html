@@ -13,6 +13,18 @@
     <select id="kin" class="kin" aria-label="Kin"></select>
   </header>
 
+  <div class="row">
+    <label class="field grow">Chatting as<select id="alias" aria-label="Alias you are chatting as"></select></label>
+  </div>
+  <details class="card" id="aliasBox">
+    <summary><b>Aliases</b> <span class="muted">(the same in your other apps, and every Kin)</span></summary>
+    <div class="stack" style="margin-top:8px">
+      <div class="muted">Give the Kindroid name exactly as it is in Kindroid, and any other names your Kin might use for you, so she knows who is who.</div>
+      <div id="aliasList" class="stack"></div>
+      <div class="row"><button id="aliasAdd">+ Add alias</button></div>
+    </div>
+  </details>
+
   <div class="section-label">Ask</div>
   <div class="stack">
     <div>
@@ -49,7 +61,7 @@
   </details>
 
   <div class="section-label"><span id="historyLabel">History</span>
-    <span class="row"><button class="link" id="selectAll">Select all</button><button class="link" id="clearSel">Clear</button></span>
+    <span class="row"><label class="inline small"><input id="allAliases" type="checkbox"><span>All aliases</span></label><button class="link" id="selectAll">Select all</button><button class="link" id="clearSel">Clear</button></span>
   </div>
   <div id="history" class="stack"></div>
 
@@ -89,6 +101,6 @@
   </div>
 </main>
 <script src="bridge.js"></script>
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

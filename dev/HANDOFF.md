@@ -116,3 +116,7 @@ Newest is first. The screen deletes items by writing this file itself.
 
 - **Re-ask later:** ask the same question a month on and show both answers side by side.
 - **Tell refresh:** realizations expire after 7 days, the platform maximum. A weekly refresh could re-tell ones the user pins. That would need a schedule trigger, so it costs a run a week.
+
+## Aliases (2026-12-27)
+
+`screen/lib/aliases.js` is the same file as in Random Events (keep them identical): a global list `{id, name, fullName, aka, note, updatedAt, deleted?}` saved in `aliases.json` and synced with `shared/kin-aliases.json` on every screen load (the shared file is best effort: a copy from the App Library can't reach it). Secrets get `alias_id` / `alias_name`; the ask prompt names the alias (friend frame only) and "You know" with no Who uses it. Unverified on the platform: that screens can read and write `shared/...` through `files.read` / `files.write`.
