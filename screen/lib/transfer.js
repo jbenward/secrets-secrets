@@ -128,3 +128,24 @@ export async function copyText(text) {
 export async function readClipboard() {
   try { return await navigator.clipboard.readText(); } catch { return null; }
 }
+
+// Reading the clipboard from a button is often blocked inside the app frame, but a paste the person makes
+// themselves (Ctrl+V, Cmd+V, or press and hold and Paste) always arrives. Listen for it anywhere on the
+// screen: a paste into the paste box always imports, and any other paste imports only when it holds a
+// transfer and isn't going into a text field.
+export function pasteHint() {
+  const mac = /Mac|iPhone|iPad/i.test((typeof navigator !== 'undefined' && (navigator.platform || navigator.userAgent)) || '');
+  return `${mac ? 'Press Cmd+V' : 'Press Ctrl+V'} (or press and hold and tap Paste)`;
+}
+
+export function listenForPaste(onText) {
+  document.addEventListener('paste', (ev) => {
+    const t = ev.target;
+    const editable = !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    const text = (ev.clipboardData && ev.clipboardData.getData('text')) || '';
+    const mine = !!t && t.id === 'pasteTarget';
+    if (!mine && (editable || !text.includes(BEGIN))) return;
+    ev.preventDefault();
+    onText(text);
+  });
+}

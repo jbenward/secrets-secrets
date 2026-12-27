@@ -114,7 +114,7 @@ import * as T from './lib/transfer.js';
   }
   async function txPaste() {
     const text = await T.readClipboard();
-    if (text === null) { $('pasteBox').classList.remove('hidden'); $('pasteTarget').focus(); return; }
+    if (text === null) { $('pasteHint').textContent = `This device won't let the app read the clipboard directly. ${T.pasteHint()} in the box: it imports as soon as it lands.`; $('pasteBox').classList.remove('hidden'); $('pasteTarget').focus(); return; }
     importTransfer(text);
   }
   async function importTransfer(text) {
@@ -430,7 +430,7 @@ import * as T from './lib/transfer.js';
   $('allAliases').addEventListener('change', renderHistory);
   $('txCopy').addEventListener('click', txCopy);
   $('txPaste').addEventListener('click', txPaste);
-  $('pasteTarget').addEventListener('paste', (e) => { e.preventDefault(); importTransfer((e.clipboardData && e.clipboardData.getData('text')) || ''); });
+  T.listenForPaste(importTransfer);
   $('aliasAdd').addEventListener('click', () => { aliases.push(A.newAlias('')); saveAliases(); renderAliasPick(); renderAliasList(); const ins = $('aliasList').querySelectorAll('input[type=text]'); ins[ins.length - 4]?.focus(); });
   $('kin').addEventListener('change', async (e) => { kinId = e.target.value; selected.clear(); $('drafts').classList.add('hidden'); await load(); });
   $('send').addEventListener('click', sendQuestion);
