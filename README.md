@@ -10,6 +10,7 @@
 
 ## Features
 
+- **Sync between your apps (optional)**: make a sync key in the app (or paste the one from another app) and your characters (aliases) and the people in your Kins' lives follow you between your Kin apps through the sync server, kin-sync.kinapps-sync.workers.dev. It is scrambled with your key before it leaves, so the server can't read it, and it keeps items 7 days. Set it for all Kins, or override one Kin. The server only counts, anonymously, how many people and Kins use these apps, how often, which app version, and whether a sync failed. Off until you make a key. If every copy of the key is lost it can't be recovered; make a new one.
 - **Ask**: a private question answered "to its oldest friend" (low guard) or "in its diary" (high guard). The Kin does not remember being asked.
 - **Kinds, length, parts**: Short, Medium or Long answers (up to about 1,900 characters), and up to 4 parts that continue one account like chapters.
 - **Starters**: tap-to-fill questions for each kind.

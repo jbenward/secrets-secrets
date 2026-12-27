@@ -1,7 +1,7 @@
 {
   "kin": 1,
   "name": "Secrets, Secrets",
-  "purpose": "Ask your Kin private questions it answers without remembering, keep them, and bring chosen secrets, worries and hidden events into its mind.",
+  "purpose": "Ask your Kin private questions it answers without remembering, keep them, and bring chosen secrets, worries and hidden events into its mind. Optional sync via kin-sync.kinapps-sync.workers.dev.",
   "triggers": [
     {
       "on": "schedule",
@@ -203,9 +203,23 @@
       "by": [
         "user"
       ]
+    },
+    {
+      "name": "sync_now",
+      "description": "Shares aliases and people with your other Kin apps through the sync server and fetches theirs. Does nothing until a sync key is set.",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "by": [
+        "user"
+      ]
     }
   ],
   "grants": [
-    "kin:read"
+    "kin:read",
+    "net:kin-sync.kinapps-sync.workers.dev"
   ]
 }

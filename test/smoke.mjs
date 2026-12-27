@@ -25,6 +25,10 @@ check('journal draft has keywords', (data().items[0].journal?.keywords || []).le
 end = run({ trigger: 'action', action: 'reveal_secrets', input: { ids: ['missing'], mode: 'known' } });
 check('unknown id fails cleanly', end[1] === '--failed');
 
+// --- sync: off until there is a key, and never fails the run ---
+end = run({ trigger: 'action', action: 'sync_now', input: {} });
+check('sync without a key says so and does not fail', end[0] === 'end' && end[1] !== '--failed' && /sync key/.test(end[1]));
+
 // --- tells: long text is split, never cut; every tell fits 1000 chars ---
 import { buildTells } from '../src/tells.js';
 const long = Array.from({ length: 30 }, (_, i) => `Sentence number ${i} says something quite specific about the dress and the card.`).join(' ');

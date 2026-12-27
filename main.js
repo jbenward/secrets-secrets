@@ -3,10 +3,15 @@
 // desires and more, plus secrets the Kin has not discovered yet.
 import { readInput, resolveKin, kins, ask, tell, retire, getJSON, putJSON, end, fail, newId } from './src/kin.js';
 import { buildTells, tellKey, MODES } from './src/tells.js';
+import { putAsync, listAsync, keyFrom } from './src/sync.js';
+import { buildPayload, buildInbox, KIND } from './src/hub.js';
+import { normalizeSharing, syncOn } from './screen/lib/sharing.js';
 
 const fileFor = (kinId) => `secrets/${kinId}.json`;
 // Private feed from the Relationships app (Ben's own account only; never shared/relationships/, which is public).
 const safeId = (id) => String(id).replace(/[^A-Za-z0-9_-]/g, '_');
+const syncRelPath = (kinId) => `sync/relpriv/${safeId(kinId)}.json`; // the same feed, when it came through the sync server
+const syncReplyPath = (kinId) => `sync/relreply/${safeId(kinId)}.json`;
 const relPath = (kinId) => `shared/relationships-private/${safeId(kinId)}.json`;
 const replyPath = (kinId) => `shared/relationships-private/${safeId(kinId)}.reply.json`;
 const REL_ACTIONS = ['revealed', 'confessed', 'taken_back'];
@@ -25,7 +30,11 @@ async function flushReplies(kinId, rel) {
     const actions = Array.isArray(cur.actions) ? cur.actions : [];
     const have = new Set(actions.map((x) => x.id));
     for (const p of rel.pending) if (!have.has(p.id)) actions.push(p);
-    await putJSON(replyPath(kinId), { actions });
+    let delivered = false;
+    try { await putJSON(replyPath(kinId), { actions }); delivered = true; } catch { /* a copy from the App Library has no shared folder */ }
+    // Through the sync server: the next sync sends this file, and Relationships reads it.
+    try { if (keyFrom(await getJSON('sync/key.json', null))) { await putJSON(syncReplyPath(kinId), { actions }); delivered = true; } } catch { /* keep them queued */ }
+    if (!delivered) return false;
     rel.pending = [];
     return true;
   } catch { return false; }
@@ -130,10 +139,40 @@ async function refreshAll() {
   return end(`Weekly refresh: ${n} pinned item${n === 1 ? '' : 's'} told again.`);
 }
 
+// Shares this app's aliases and people through the sync server and takes in the other apps' (the screen applies them).
+// Also carries the private Relationships hand-off, which only this app reads. Never throws.
+const APP = 'secrets-secrets';
+async function syncHub() {
+  try {
+    const key = keyFrom(await getJSON('sync/key.json', null));
+    if (!key) return 'Sync is off: make or paste a sync key on the screen first.';
+    const sharing = normalizeSharing(await getJSON('sharing.json', null));
+    const list = await kins();
+    const first = list[0]?.id || '-';
+    const aliases = await getJSON('aliases.json', null);
+    const circles = await getJSON('people.json', null);
+    await putAsync(key, APP, first, KIND, APP, buildPayload({ app: APP, aliases, circles, sharing }));
+    const items = await listAsync(key, APP, first, KIND);
+    await putJSON('sync/inbox.json', buildInbox({ app: APP, items, sharing }));
+    for (const k of list) {
+      if (!syncOn(sharing, k.id)) continue;
+      const sid = safeId(k.id);
+      const got = (await listAsync(key, APP, k.id, 'rel-private')).find((x) => x.id === sid);
+      if (got) await putJSON(syncRelPath(k.id), got.value);
+      const rep = await getJSON(syncReplyPath(k.id), null);
+      if (rep) await putAsync(key, APP, k.id, 'rel-reply', sid, rep);
+    }
+    await putJSON('sync/last.json', { at: new Date().toISOString(), note: items.some((i) => i.id !== APP) ? 'other apps found' : 'no other app has shared yet' });
+    return 'Synced.';
+  } catch (e) { return `Sync did not work: ${String(e.message || e).slice(0, 120)}`; }
+}
+
 async function main() {
   const input = await readInput();
-  if (input.trigger === 'schedule') return refreshAll();
+  process.env.KIN_SYNC_SRC = input.trigger === 'action' ? 'user' : 'auto';
+  if (input.trigger === 'schedule') { await syncHub(); return refreshAll(); }
   if (input.trigger !== 'action') return end('Nothing to do: this app works from its screen.');
+  if (input.action === 'sync_now') return end(await syncHub());
   const a = input.input || {};
   const kin = await resolveKin({ kin_id: a.kin_id, kin: input.kin });
   const path = fileFor(kin.id);
@@ -215,6 +254,7 @@ async function main() {
     }
     let feed = null;
     try { feed = await getJSON(relPath(kin.id), null); } catch { feed = null; }
+    if (!feed) { try { feed = await getJSON(syncRelPath(kin.id), null); } catch { feed = null; } }
     if (feed && Array.isArray(feed.items)) {
       const live = feed.items.filter((i) => i && i.id).slice(0, 20).map(cleanRel);
       const ids = new Set(live.map((i) => i.id));
