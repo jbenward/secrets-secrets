@@ -134,8 +134,12 @@ export async function readClipboard() {
 // screen: a paste into the paste box always imports, and any other paste imports only when it holds a
 // transfer and isn't going into a text field.
 export function pasteHint() {
-  const mac = /Mac|iPhone|iPad/i.test((typeof navigator !== 'undefined' && (navigator.platform || navigator.userAgent)) || '');
-  return `${mac ? 'Press Cmd+V' : 'Press Ctrl+V'} (or press and hold and tap Paste)`;
+  const nav = typeof navigator !== 'undefined' ? navigator : {};
+  const ua = `${nav.platform || ''} ${nav.userAgent || ''}`;
+  const touch = /iPhone|iPad|iPod|Android/i.test(ua) || (/Mac/i.test(nav.platform || '') && nav.maxTouchPoints > 1)
+    || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+  if (touch) return 'Press and hold in the box, then tap Paste';
+  return `${/Mac/i.test(ua) ? 'Press Cmd+V' : 'Press Ctrl+V'} in the box`;
 }
 
 export function listenForPaste(onText) {
