@@ -78,6 +78,10 @@
           "alias_extra": {
             "type": "string",
             "maxLength": 300
+          },
+          "parent_id": {
+            "type": "string",
+            "maxLength": 60
           }
         },
         "required": [
@@ -116,7 +120,8 @@
               "discover",
               "tease",
               "plant",
-              "retire"
+              "retire",
+              "leak"
             ]
           },
           "target": {

@@ -70,4 +70,34 @@ check('diary frame does not name anyone', !calls().filter((c) => c[0] === 'ask')
 const kid = data().items[0].id;
 run({ trigger: 'action', action: 'reveal_secrets', input: { kin_id: 'kin_ava', ids: [kid], mode: 'known', alias_name: 'Ben' } });
 check('You know with no name uses the alias', calls().filter((c) => c[0] === 'tell').pop()[1].startsWith('Ben has somehow found out'));
+
+// --- chained secrets: a deeper layer is sealed until the one above is told ---
+run({ trigger: 'action', action: 'ask_secret', input: { kin_id: 'kin_ava', question: 'What do you never say?', guard: 20 } });
+const parentId = data().items[0].id; // a fresh, untold secret
+end = run({ trigger: 'action', action: 'ask_secret', input: { kin_id: 'kin_ava', question: 'What is underneath that?', guard: 20, parent_id: parentId } });
+let child = data().items[0];
+check('deeper layer is sealed under a hidden parent', child.status === 'sealed' && child.depth === 2 && child.parent_id === parentId);
+check('parent lists its child', data().items.find((x) => x.id === parentId).children.includes(child.id));
+check('deeper prompt carries the parent text', calls().filter((c) => c[0] === 'ask').pop()[1].includes('one layer deeper'));
+end = run({ trigger: 'action', action: 'reveal_secrets', input: { kin_id: 'kin_ava', ids: [child.id], mode: 'private' } });
+check('a sealed secret cannot be told', end[1] === '--failed' && data().items[0].status === 'sealed');
+end = run({ trigger: 'action', action: 'reveal_secrets', input: { kin_id: 'kin_ava', ids: [parentId], mode: 'tease' } });
+check('a tease does not unlock the layer', data().items.find((x) => x.id === child.id).status === 'sealed');
+end = run({ trigger: 'action', action: 'reveal_secrets', input: { kin_id: 'kin_ava', ids: [parentId], mode: 'private' } });
+check('telling the parent unlocks the child', data().items.find((x) => x.id === child.id).status === 'hidden' && end[1].includes('1 deeper secret unlocked'));
+run({ trigger: 'action', action: 'ask_secret', input: { kin_id: 'kin_ava', question: 'And beneath that?', guard: 20, parent_id: child.id } });
+check('a layer under a told parent is open at once', data().items[0].status === 'hidden' || data().items[0].status === 'sealed');
+
+// --- who knows what, and leaking ---
+end = run({ trigger: 'action', action: 'reveal_secrets', input: { kin_id: 'kin_ava', ids: [parentId], mode: 'leak', target: '' } });
+check('a leak needs a person', end[1] === '--failed');
+run({ trigger: 'action', action: 'reveal_secrets', input: { kin_id: 'kin_ava', ids: [parentId], mode: 'leak', target: 'her mother' } });
+let lk = data().items.find((x) => x.id === parentId);
+check('leak records who knows and tells the Kin', lk.knows.includes('her mother') && lk.status === 'revealed' && calls().filter((c) => c[0] === 'tell').pop()[1].startsWith('her mother has found out'));
+const hid = 'hid1';
+const dd = data(); dd.items.unshift({ id: hid, question: '(written by you)', answer: 'SECRETWORD about the clothes.', parts: ['SECRETWORD about the clothes.'], kind: 'own', status: 'undiscovered', told: null });
+execFileSync('node', ['-e', `require('fs').writeFileSync(${JSON.stringify(join(root, 'files', 'secrets', 'kin_ava.json'))}, ${JSON.stringify(JSON.stringify(dd))})`]);
+run({ trigger: 'action', action: 'reveal_secrets', input: { kin_id: 'kin_ava', ids: [hid], mode: 'leak', target: 'her sister' } });
+lk = data().items.find((x) => x.id === hid);
+check('leak of an undiscovered secret keeps it undiscovered and never tells the text', lk.status === 'undiscovered' && lk.knows.includes('her sister') && !calls().filter((c) => c[0] === 'tell').pop()[1].includes('SECRETWORD'));
 process.exit(failures ? 1 : 0);

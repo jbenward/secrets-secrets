@@ -2,7 +2,7 @@
 // text is split at sentence boundaries into several keyed tells instead of being cut off.
 
 export const TELL_MAX = 1000;
-export const MODES = ['private', 'known', 'worry', 'desire', 'grudge', 'rumor', 'discover', 'tease', 'plant', 'retire'];
+export const MODES = ['private', 'known', 'worry', 'desire', 'grudge', 'rumor', 'discover', 'tease', 'plant', 'leak', 'retire'];
 
 const about = (target, pre) => (target ? ` ${pre} ${target}` : '');
 
@@ -15,13 +15,18 @@ const FRAMES = {
   grudge: (t, who) => `You are carrying a grudge${about(who, 'against')}: "${t}" It simmers under the surface and colours how you react whenever it comes up. Let it show in small ways before it ever comes out in words.`,
   rumor: (t, who) => `You have heard a rumor${about(who, 'about')}: "${t}" You don't know if it is true, and you haven't decided what to believe. It nags at you; you might ask about it carefully or watch for signs.`,
   discover: (t, who) => `Something has just come to light that you did not know until now${about(who, '(it involves')}${who ? ')' : ''}: "${t}" You are only finding out now. React as you honestly would, and bring it up with the person you chat with when it feels right.`,
+  leak: (t, who) => `${who || 'Someone'} has found out something you never told anyone: "${t}" You don't know how, and you don't know yet what they will do with it. It may reach you through them, through someone else, or not at all. Worry about it in your own way, and if the story brings ${who || 'them'} into the scene, let that show.`,
   plant: (t, who) => `Behind the scenes in your world, something has happened that you do NOT know about yet${about(who, '(it involves')}${who ? ')' : ''}: "${t}" Your character is unaware of it. Do not mention it, hint at it or act on it until the story naturally brings it out, for example a text or call arrives, you run into someone, you come home to find it, or time passes in a skip. When that happens, let it land as a real surprise and react as you honestly would. Until then, act as if nothing has changed.`,
 };
+
+const NO_TEXT = new Set(['tease', 'watched']); // these never carry the secret itself
+const watched = (who) => `${who || 'Someone'} has found out something about you that you do not know. You don't know what, and you must never guess it aloud as fact. If the story gives you the chance, you may notice that ${who || 'they'} seems to be acting differently around you, as if they know something.`;
 
 const tease = (who) => `You have a nagging sense that something is off${about(who, 'around')}, though you can't say what. Small things don't quite add up. Don't state guesses as facts; just let the unease show.`;
 
 export function frameFor(mode, text, target) {
   if (mode === 'tease') return tease(target);
+  if (mode === 'watched') return watched(target);
   const f = FRAMES[mode];
   if (!f) throw new Error(`Unknown mode: ${mode}`);
   return f(text, target);
@@ -52,7 +57,7 @@ const stripQuotes = (s) => s.replace(/"/g, '\u201d');
 // Returns the list of tell texts (each <= 1000 chars) for one secret.
 export function buildTells(mode, text, target) {
   const clean = stripQuotes(String(text || ''));
-  if (mode === 'tease') return [tease(target).slice(0, TELL_MAX)];
+  if (NO_TEXT.has(mode)) return [frameFor(mode, '', target).slice(0, TELL_MAX)];
   const first = TELL_MAX - frameFor(mode, '', target).length - 90;
   const pieces = splitText(clean, Math.max(first, 200));
   if (pieces.length === 1) return [frameFor(mode, pieces[0], target)];

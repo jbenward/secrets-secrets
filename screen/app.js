@@ -29,7 +29,7 @@ import * as T from './lib/transfer.js';
   const STATUS = {
     hidden: ['Hidden', 'b-hidden'], realized: ['On its mind', 'b-accent'], revealed: ['You know', 'b-warn'],
     undiscovered: ['Not discovered', 'b-hidden'], planted: ['Waiting to surface', 'b-accent'],
-    teased: ['Teased', 'b-accent'], discovered: ['Discovered', 'b-warn'],
+    teased: ['Teased', 'b-accent'], discovered: ['Discovered', 'b-warn'], sealed: ['Sealed', 'b-hidden'],
   };
 
   let kinsList = [];
@@ -52,6 +52,8 @@ import * as T from './lib/transfer.js';
     busy = b;
     ['send', 'reveal', 'journal', 'del'].forEach((id) => { $(id).disabled = b || (id !== 'send' && !selected.size) || (!canSave && id !== 'send'); });
     $('send').disabled = b || !kinId;
+    const one = selected.size === 1 ? data.items.find((it) => selected.has(it.id)) : null;
+    $('deeper').disabled = b || !canSave || !one || one.status === 'sealed' || (one.depth || 1) >= 4;
   }
   const path = () => `secrets/${kinId}.json`;
 
@@ -201,6 +203,7 @@ import * as T from './lib/transfer.js';
     plant: ['For secrets it does not know yet. It is told as a hidden event it should not mention until the story brings it out (a text arrives, a time skip). The Kin decides when, so the timing is not exact, and it may sometimes mention it early. Lasts up to a week; tick "Keep fresh weekly" to hold it longer.', 'Involves who? (optional)', false],
     tease: ['It gets a vague sense that something is off, with no details. Good before a reveal.', 'Around who? (optional)', false],
     discover: ['It has just found out, and will react and likely bring it up. Tick "message me" to have it reach out first.', 'Involves who? (optional)', false],
+    leak: ['Someone finds out, and the Kin is told. If the Kin knows the secret it will worry about what they do with it. If it doesn\'t know it yet, it only notices that person acting differently, and the secret itself is never told. The person is added to Who knows.', 'Who finds out?', false],
     retire: ['Takes back what the Kin was told, so it stops being on its mind.', '', true],
   };
   const bringMode = () => $('bringMode').value;
@@ -227,6 +230,35 @@ import * as T from './lib/transfer.js';
     if (!one) ta.placeholder = 'Select one secret to edit its wording.';
   }
 
+  async function save(ok) {
+    if (!canSave) return false;
+    try { await Kin.writeJSON(path(), data); if (ok) setStatus(ok, 'good'); return true; } catch { setStatus('Could not save that.', 'bad'); return false; }
+  }
+
+  const kinKnows = (it) => !['undiscovered', 'planted', 'teased', 'sealed'].includes(it.status);
+  // Who knows this secret: the Kin (from its status) plus the people the user has named.
+  function knowsRow(it) {
+    const row = el('div', 'knows');
+    const kn = (kinsList.find((k) => k.id === kinId) || {}).name || 'The Kin';
+    row.appendChild(el('span', 'muted', 'Who knows: '));
+    row.appendChild(el('span', 'chip small ' + (kinKnows(it) ? 'on' : ''), kinKnows(it) ? `${kn} ✓` : `${kn}: not yet`));
+    (it.knows || []).forEach((n) => {
+      const c = el('button', 'chip small', `${n} ×`); c.title = `Remove ${n}`;
+      c.addEventListener('click', async (ev) => { ev.preventDefault(); it.knows = it.knows.filter((x) => x !== n); await save(); renderHistory(); });
+      row.appendChild(c);
+    });
+    const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = '+ who knows'; inp.maxLength = 60; inp.className = 'knows-in'; inp.setAttribute('list', 'peopleList');
+    const add = async () => {
+      const v = inp.value.trim(); if (!v) return;
+      if ((it.knows || []).some((n) => n.toLowerCase() === v.toLowerCase())) { inp.value = ''; return; }
+      it.knows = [...(it.knows || []), v.slice(0, 60)]; await save(); renderHistory();
+    };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+    inp.addEventListener('change', add);
+    row.appendChild(inp);
+    return row;
+  }
+
   function renderHistory() {
     const list = $('history'); list.textContent = '';
     $('historyLabel').textContent = `History · ${data.items.length} secret${data.items.length === 1 ? '' : 's'}`;
@@ -239,18 +271,28 @@ import * as T from './lib/transfer.js';
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = selected.has(it.id);
       cb.addEventListener('change', () => { cb.checked ? selected.add(it.id) : selected.delete(it.id); renderHistory(); syncBring(); setBusy(busy); });
       const body = el('div', 'grow');
-      (it.parts && it.parts.length > 1 ? it.parts : [it.answer]).forEach((p, i, arr) => {
-        const d = el('div', 'pre', p); if (arr.length > 1) d.style.marginTop = i ? '6px' : '0'; body.appendChild(d);
-      });
+      if (it.status === 'sealed') {
+        const parent = data.items.find((x) => x.id === it.parent_id);
+        body.appendChild(el('div', 'muted', `A deeper layer is sealed${parent ? ' under: "' + parent.answer.slice(0, 50).trim() + '…"' : ''}. It unlocks when that secret is brought back to the Kin.`));
+        const un = el('button', 'link', 'Unlock now (peek)');
+        un.addEventListener('click', async (ev) => { ev.preventDefault(); it.status = 'hidden'; it.unlocked_at = new Date().toISOString(); await save('Unlocked.'); renderHistory(); syncBring(); setBusy(busy); });
+        body.appendChild(un);
+      } else {
+        (it.parts && it.parts.length > 1 ? it.parts : [it.answer]).forEach((p, i, arr) => {
+          const d = el('div', 'pre', p); if (arr.length > 1) d.style.marginTop = i ? '6px' : '0'; body.appendChild(d);
+        });
+      }
       const kindTxt = it.lens && it.lens !== 'secret' ? it.lens + ' · ' : '';
       const partsTxt = it.parts && it.parts.length > 1 ? ` · ${it.parts.length} parts` : '';
       const meta = el('div', 'muted', `${it.kind === 'own' ? 'Written' : 'Asked'} ${fmt(it.asked_at)} · ${kindTxt}${it.category || 'secret'}${partsTxt}${it.alias_name ? ' · told to ' + it.alias_name : ''}${it.told && it.told.target ? ' · ' + it.told.target : ''}`);
       body.appendChild(meta);
+      if (it.status !== 'sealed') body.appendChild(knowsRow(it));
       const q = el('details', 'muted'); q.appendChild(el('summary', null, 'Question')); q.appendChild(el('div', null, it.question));
       body.appendChild(q);
       const badges = el('div', 'stack');
       const [label, cls] = STATUS[it.status] || STATUS.hidden;
       badges.appendChild(el('span', 'badge ' + cls, label));
+      if ((it.depth || 1) > 1) badges.appendChild(el('span', 'badge b-accent', `Layer ${it.depth}`));
       if (it.pinned) badges.appendChild(el('span', 'badge b-good', 'Weekly'));
       if (it.journal) badges.appendChild(el('span', 'badge b-good', 'Journal draft'));
       top.append(cb, body, badges);
@@ -317,6 +359,17 @@ import * as T from './lib/transfer.js';
     setBusy(false);
     setStatus(r.ok ? (r.summary || 'Done.') : (r.summary || 'Could not send.'), r.ok ? 'good' : 'bad');
     if (r.ok) { selected.clear(); lastFilled = '\0'; await load(); }
+  }
+
+  async function goDeeper() {
+    const one = selected.size === 1 ? data.items.find((it) => selected.has(it.id)) : null;
+    if (!one || busy) return;
+    const question = $('question').value.trim() || 'What is underneath that? What have you never said about it?';
+    setBusy(true); setStatus('Going one layer deeper… this can take a few seconds.', 'busy');
+    const r = await Kin.action('ask_secret', { ...aliasInfo(), kin_id: kinId, question, guard: Number($('guard').value), category: 'deeper', lens: one.lens || 'secret', length: $('length').value, parts: Number($('parts').value), parent_id: one.id });
+    setBusy(false);
+    if (r.ok) { $('question').value = ''; selected.clear(); lastFilled = '\0'; setStatus((r.summary || 'A deeper layer was saved.') + ' It is sealed until you bring this secret back to the Kin.', 'good'); await load(); }
+    else setStatus(r.summary || 'The ask did not go through. Try again.', 'bad');
   }
 
   async function journal() {
@@ -440,6 +493,7 @@ import * as T from './lib/transfer.js';
   $('ownAdd').addEventListener('click', addOwn);
   $('reveal').addEventListener('click', reveal);
   $('journal').addEventListener('click', journal);
+  $('deeper').addEventListener('click', goDeeper);
   $('copyAll').addEventListener('click', (e) => copyAll(e.target));
   $('del').addEventListener('click', del);
   $('selectAll').addEventListener('click', () => { data.items.forEach((it) => selected.add(it.id)); renderHistory(); syncBring(); setBusy(busy); });
