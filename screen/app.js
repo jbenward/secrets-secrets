@@ -1,3 +1,6 @@
+import * as A from './lib/aliases.js';
+import * as T from './lib/transfer.js';
+
 (function () {
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -37,6 +40,12 @@
   let category = '';
   let lens = 'secret';
   let busy = false;
+  let aliases = [];
+  let aliasId = '';
+  let idMap = {};
+  const LOCAL_ALIASES = 'aliases.json';
+  const PEOPLE_FILE = 'people.json';
+  let circles = {}; // people in each Kin's life, pasted in from The Other Life of a Kin
 
   function setStatus(text, kind) { $('statusText').textContent = text; $('statusDot').className = 'dot ' + (kind || ''); }
   function setBusy(b) {
@@ -45,6 +54,91 @@
     $('send').disabled = b || !kinId;
   }
   const path = () => `secrets/${kinId}.json`;
+
+
+  // ---------- Aliases (the same for every Kin) ----------
+
+  // Aliases and people live in this app's own files and move between Kin apps with Copy and Paste.
+  async function syncAliases() {
+    let local = [];
+    try { local = A.readAliasFile(await Kin.readJSON(LOCAL_ALIASES, null)); } catch {}
+    try { circles = T.normalizeCircles(await Kin.readJSON(PEOPLE_FILE, null)); } catch {}
+    const merged = A.mergeAliases(local);
+    aliases = merged.aliases; idMap = merged.idMap;
+    if (!A.sameAliases(aliases, local)) Kin.writeJSON(LOCAL_ALIASES, A.aliasFile(aliases)).catch(() => {});
+  }
+  let aliasTimer = null;
+  function saveAliases() {
+    clearTimeout(aliasTimer);
+    aliasTimer = setTimeout(() => { Kin.writeJSON(LOCAL_ALIASES, A.aliasFile(aliases)).catch(() => {}); }, 900);
+  }
+  const liveAliases = () => A.liveAliases(aliases);
+  const currentAlias = () => liveAliases().find((a) => a.id === aliasId) || null;
+
+  function renderAliasPick() {
+    const sel = $('alias'); sel.textContent = '';
+    const live = liveAliases();
+    if (!live.length) { const o = el('option', null, 'Not set (add one below)'); o.value = ''; sel.appendChild(o); }
+    live.forEach((a) => { const o = el('option', null, a.name || 'Unnamed'); o.value = a.id; sel.appendChild(o); });
+    if (!live.some((a) => a.id === aliasId)) aliasId = (live[0] || {}).id || '';
+    sel.value = aliasId;
+  }
+  function renderAliasList() {
+    const box = $('aliasList'); box.textContent = '';
+    liveAliases().forEach((a) => {
+      const card = el('div', 'card stack');
+      [['name', 'Name in this app', 'e.g. Ben'], ['fullName', 'Kindroid name (optional)', 'e.g. Ben Ward'], ['aka', 'Also called (optional)', 'e.g. Mr. Ward'], ['note', 'Who they are (optional)', 'e.g. her husband']].forEach(([f, label, ph]) => {
+        const i = document.createElement('input'); i.type = 'text'; i.value = a[f] || ''; i.placeholder = ph; i.maxLength = 200;
+        i.addEventListener('input', () => { a[f] = i.value; a.updatedAt = new Date().toISOString(); saveAliases(); renderAliasPick(); });
+        card.append(el('div', 'muted', label), i);
+      });
+      const d = el('button', 'danger', 'Delete');
+      d.addEventListener('click', () => { a.deleted = true; a.updatedAt = new Date().toISOString(); saveAliases(); renderAliasPick(); renderAliasList(); renderHistory(); });
+      card.appendChild(d);
+      box.appendChild(card);
+    });
+  }
+
+  // ---------- Copy and paste between Kin apps ----------
+
+  function renderPeopleHints() {
+    const dl = $('peopleList'); dl.textContent = '';
+    T.peopleNames(circles, kinId).forEach((n) => { const o = document.createElement('option'); o.value = n; dl.appendChild(o); });
+    const total = Object.values(circles).reduce((n, c) => n + c.people.length, 0);
+    $('txInfo').textContent = total ? `Holding ${total} people. For this Kin: ${T.peopleNames(circles, kinId).join(', ') || 'none'}. They appear as suggestions in the Who boxes.` : 'No people yet. Copy from The Other Life of a Kin and paste here, and its people appear as suggestions in the Who boxes.';
+  }
+  function txStatus(text, kind) { setStatus(text, kind); $('txInfo2').textContent = text; }
+  async function txCopy() {
+    const text = T.buildTransfer({ from: 'secrets-secrets', aliases, circles });
+    txStatus((await T.copyText(text)) ? 'Copied. Open another Kin app and press Paste.' : "Couldn't copy here. Try again.", 'good');
+  }
+  async function txPaste() {
+    const text = await T.readClipboard();
+    if (text === null) { $('pasteBox').classList.remove('hidden'); $('pasteTarget').focus(); return; }
+    importTransfer(text);
+  }
+  function importTransfer(text) {
+    const r = T.parseTransfer(text);
+    if (!r.ok) return txStatus(r.error, 'bad');
+    const before = new Map(aliases.map((a) => [a.id, JSON.stringify(a)]));
+    const m = A.mergeAliases(aliases, r.aliases);
+    const changed = A.liveAliases(m.aliases).filter((a) => before.get(a.id) !== JSON.stringify(a)).length;
+    aliases = m.aliases; Object.assign(idMap, m.idMap);
+    if (changed || m.aliases.length !== before.size) saveAliases();
+    const merged = T.mergeCircles(circles, r.circles);
+    circles = merged.circles;
+    if (merged.added || merged.updated) Kin.writeJSON(PEOPLE_FILE, circles).catch(() => txStatus('Could not save the people.', 'bad'));
+    $('pasteBox').classList.add('hidden'); $('pasteTarget').value = '';
+    txStatus(T.describeImport({ aliasCount: changed, added: merged.added, updated: merged.updated, skippedKins: 0 }), 'good');
+    renderAliasPick(); renderAliasList(); renderPeopleHints(); renderHistory();
+  }
+
+  function aliasInfo() {
+    const a = currentAlias();
+    if (!a) return {};
+    const d = A.aliasDescription(a);
+    return { alias_id: a.id, alias_name: d.name, alias_extra: d.extra };
+  }
 
   function fmt(iso) { try { return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch { return ''; } }
 
@@ -105,8 +199,10 @@
   function renderHistory() {
     const list = $('history'); list.textContent = '';
     $('historyLabel').textContent = `History · ${data.items.length} secret${data.items.length === 1 ? '' : 's'}`;
-    if (!data.items.length) { list.appendChild(el('div', 'empty', 'No secrets yet. Ask the first question above.')); }
-    data.items.forEach((it) => {
+    const all = $('allAliases').checked || !currentAlias();
+    const shown = data.items.filter((it) => all || !it.alias_id || it.alias_id === aliasId);
+    if (!shown.length) { list.appendChild(el('div', 'empty', data.items.length ? 'No secrets for this alias yet. Tick "All aliases" to see the rest.' : 'No secrets yet. Ask the first question above.')); }
+    shown.forEach((it) => {
       const card = el('div', 'card' + (selected.has(it.id) ? ' sel' : ''));
       const top = el('label', 'inline');
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = selected.has(it.id);
@@ -117,7 +213,7 @@
       });
       const kindTxt = it.lens && it.lens !== 'secret' ? it.lens + ' · ' : '';
       const partsTxt = it.parts && it.parts.length > 1 ? ` · ${it.parts.length} parts` : '';
-      const meta = el('div', 'muted', `${it.kind === 'own' ? 'Written' : 'Asked'} ${fmt(it.asked_at)} · ${kindTxt}${it.category || 'secret'}${partsTxt}${it.told && it.told.target ? ' · ' + it.told.target : ''}`);
+      const meta = el('div', 'muted', `${it.kind === 'own' ? 'Written' : 'Asked'} ${fmt(it.asked_at)} · ${kindTxt}${it.category || 'secret'}${partsTxt}${it.alias_name ? ' · told to ' + it.alias_name : ''}${it.told && it.told.target ? ' · ' + it.told.target : ''}`);
       body.appendChild(meta);
       const q = el('details', 'muted'); q.appendChild(el('summary', null, 'Question')); q.appendChild(el('div', null, it.question));
       body.appendChild(q);
@@ -138,6 +234,13 @@
       data = await Kin.readJSON(path(), { items: [] });
       if (!Array.isArray(data.items)) data = { items: [] };
       canSave = true;
+      // Aliases folded together elsewhere (same name): point this Kin's secrets at the one that was kept.
+      let moved = false;
+      data.items.forEach((it) => { if (it.alias_id && idMap[it.alias_id]) { it.alias_id = idMap[it.alias_id]; moved = true; } });
+      if (data.alias_id && idMap[data.alias_id]) { data.alias_id = idMap[data.alias_id]; moved = true; }
+      if (data.alias_id && liveAliases().some((a) => a.id === data.alias_id)) aliasId = data.alias_id;
+      if (moved) Kin.writeJSON(path(), data).catch(() => {});
+      renderAliasPick(); renderPeopleHints();
     } catch (e) {
       canSave = false; data = { items: [] };
       setStatus('Could not read saved secrets. Nothing will be saved until it can.', 'bad');
@@ -165,7 +268,7 @@
     const question = $('question').value.trim();
     if (!question || busy) return;
     setBusy(true); setStatus(Number($('parts').value) > 1 ? 'Asking in confidence… several parts, this can take a minute.' : 'Asking in confidence… this can take a few seconds.', 'busy');
-    const r = await Kin.action('ask_secret', { kin_id: kinId, question, guard: Number($('guard').value), category, lens, length: $('length').value, parts: Number($('parts').value) });
+    const r = await Kin.action('ask_secret', { ...aliasInfo(), kin_id: kinId, question, guard: Number($('guard').value), category, lens, length: $('length').value, parts: Number($('parts').value) });
     setBusy(false);
     if (r.ok) { $('question').value = ''; category = ''; renderStarters(); setStatus('Answer received, kept out of the Kin’s memory.', 'good'); await load(); }
     else setStatus(r.summary || 'The ask did not go through. Try again.', 'bad');
@@ -175,7 +278,7 @@
     if (!selected.size || busy) return;
     setBusy(true); setStatus('Sending…', 'busy');
     const mode = bringMode();
-    const body = { kin_id: kinId, ids: [...selected], mode, target: $('target').value.trim(), reach_out: $('reachOut').checked, pin: $('pin').checked };
+    const body = { alias_name: aliasInfo().alias_name, kin_id: kinId, ids: [...selected], mode, target: $('target').value.trim(), reach_out: $('reachOut').checked, pin: $('pin').checked };
     const one = selected.size === 1 ? data.items.find((it) => selected.has(it.id)) : null;
     const txt = $('bringText').value.trim();
     if (one && txt && mode !== 'retire') body.text = txt;
@@ -264,7 +367,7 @@
     const unknown = $('ownUnknown').checked;
     data.items.unshift({
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), question: '(written by you)', answer: text, parts: [text],
-      kind: 'own', lens: 'secret', category: unknown ? 'undiscovered' : 'written', guard: 'friend',
+      kind: 'own', lens: 'secret', alias_id: aliasId || undefined, alias_name: (currentAlias() || {}).name, category: unknown ? 'undiscovered' : 'written', guard: 'friend',
       asked_at: new Date().toISOString(), status: unknown ? 'undiscovered' : 'hidden', journal: null,
       told: $('ownTarget').value.trim() ? { mode: '', target: $('ownTarget').value.trim(), text: '' } : null,
     });
@@ -289,6 +392,15 @@
     return false;
   }
 
+  $('alias').addEventListener('change', async (e) => {
+    aliasId = e.target.value; renderHistory();
+    if (canSave) { data.alias_id = aliasId; try { await Kin.writeJSON(path(), data); } catch {} }
+  });
+  $('allAliases').addEventListener('change', renderHistory);
+  $('txCopy').addEventListener('click', txCopy);
+  $('txPaste').addEventListener('click', txPaste);
+  $('pasteTarget').addEventListener('paste', (e) => { e.preventDefault(); importTransfer((e.clipboardData && e.clipboardData.getData('text')) || ''); });
+  $('aliasAdd').addEventListener('click', () => { aliases.push(A.newAlias('')); saveAliases(); renderAliasPick(); renderAliasList(); const ins = $('aliasList').querySelectorAll('input[type=text]'); ins[ins.length - 4]?.focus(); });
   $('kin').addEventListener('change', async (e) => { kinId = e.target.value; selected.clear(); $('drafts').classList.add('hidden'); await load(); });
   $('send').addEventListener('click', sendQuestion);
   $('question').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendQuestion(); } });
@@ -307,5 +419,5 @@
 
   renderStarters(); renderMode(); setBusy(false);
   Kin.onKins(initKins);
-  Kin.kins().then(initKins);
+  syncAliases().then(() => { renderAliasPick(); renderAliasList(); renderPeopleHints(); }).then(() => Kin.kins()).then(initKins);
 })();

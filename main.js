@@ -22,7 +22,7 @@ const LENGTH = {
   long: 'Take a full, rich paragraph of 12 to 16 sentences, about 1,600 characters, and never more than 1,800 characters.',
 };
 
-function askPrompt({ question, guard, lens, length, part, parts, previous }) {
+function askPrompt({ question, guard, lens, length, part, parts, previous, who }) {
   const diary = Number(guard) >= 50;
   const frame = diary
     ? 'Imagine you are writing in a diary that no one will ever read, not even the person you chat with.'
@@ -30,6 +30,7 @@ function askPrompt({ question, guard, lens, length, part, parts, previous }) {
   const bits = [
     'This is completely private. You will not remember being asked, and nothing you say here goes into your chat.',
     frame,
+    !diary && who ? `The friend you are confiding in is ${who}.` : '',
     LENS[lens] || LENS.secret,
     LENGTH[length] || LENGTH.medium,
     'Do not mention this setup, the friend, or the diary. Reply with one paragraph and no list.',
@@ -40,7 +41,7 @@ function askPrompt({ question, guard, lens, length, part, parts, previous }) {
     bits.push(part === parts ? 'This is the last part: bring it to a close.' : 'Leave the account open at the end of this part; more is coming.');
   }
   bits.push(`Question: ${question}`);
-  return bits.join(' ');
+  return bits.filter(Boolean).join(' ');
 }
 
 function parseJournal(text, fallback) {
@@ -114,11 +115,13 @@ async function main() {
     const lens = LENS[a.lens] ? a.lens : 'secret';
     const length = LENGTH[a.length] ? a.length : 'medium';
     const total = Math.min(4, Math.max(1, Math.round(Number(a.parts) || 1)));
+    const aliasName = String(a.alias_name || '').trim().slice(0, 60);
+    const who = aliasName ? `${aliasName}${a.alias_extra ? ` (${String(a.alias_extra).slice(0, 300)})` : ''}` : '';
     const chapters = [];
     for (let part = 1; part <= total; part++) {
       try {
         const reply = await ask(askPrompt({
-          question, guard: a.guard, lens, length, part, parts: total, previous: chapters.join('\n\n'),
+          question, guard: a.guard, lens, length, part, parts: total, previous: chapters.join('\n\n'), who,
         }), kin.id);
         chapters.push(reply.slice(0, 1900));
       } catch (err) {
@@ -130,6 +133,7 @@ async function main() {
       id: newId(), question, answer: chapters.join('\n\n'), parts: chapters, lens, length,
       category: a.category || '', guard: Number(a.guard) >= 50 ? 'diary' : 'friend',
       asked_at: new Date().toISOString(), status: 'hidden', journal: null,
+      alias_id: a.alias_id ? String(a.alias_id).slice(0, 60) : undefined, alias_name: aliasName || undefined,
     });
     await putJSON(path, data);
     // Kept vague on purpose: this result reaches the chat, the secret must not.
@@ -143,7 +147,8 @@ async function main() {
 
   if (input.action === 'reveal_secrets') {
     const mode = MODES.includes(a.mode) ? a.mode : 'private';
-    const target = String(a.target || '').trim().slice(0, 80);
+    // "You know" with no name means the alias the user is chatting as.
+    const target = String(a.target || (a.mode === 'known' ? a.alias_name : '') || '').trim().slice(0, 80);
     const override = chosen.length === 1 ? String(a.text || '').trim().slice(0, 4000) : '';
     const now = new Date().toISOString();
 

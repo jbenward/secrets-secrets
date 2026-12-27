@@ -59,4 +59,15 @@ const before = calls().length;
 end = run({ trigger: 'schedule', cron: '0 4 * * 1' });
 const refreshed = calls().slice(before).filter((c) => c[0] === 'tell');
 check('weekly refresh re-tells only the pinned item', refreshed.length >= 1 && refreshed.every((c) => c.includes(`secret-${wid}`) || c.some((x) => String(x).startsWith(`secret-${wid}`))) && end[1].includes('1 pinned'));
+
+// --- aliases: the Kin is told who is confiding, and "You know" defaults to that alias ---
+run({ trigger: 'action', action: 'ask_secret', input: { kin_id: 'kin_ava', question: 'What do you hide?', guard: 20, alias_id: 'a1', alias_name: 'Ben', alias_extra: 'called Ben Ward in Kindroid; also called Mr. Ward' } });
+const aliasAsk = calls().filter((c) => c[0] === 'ask').pop()[1];
+check('ask names the alias and its other names', aliasAsk.includes('confiding in is Ben (called Ben Ward in Kindroid; also called Mr. Ward)'));
+check('secret remembers who it was told to', data().items[0].alias_id === 'a1' && data().items[0].alias_name === 'Ben');
+run({ trigger: 'action', action: 'ask_secret', input: { kin_id: 'kin_ava', question: 'And in the diary?', guard: 80, alias_name: 'Ben' } });
+check('diary frame does not name anyone', !calls().filter((c) => c[0] === 'ask').pop()[1].includes('confiding in'));
+const kid = data().items[0].id;
+run({ trigger: 'action', action: 'reveal_secrets', input: { kin_id: 'kin_ava', ids: [kid], mode: 'known', alias_name: 'Ben' } });
+check('You know with no name uses the alias', calls().filter((c) => c[0] === 'tell').pop()[1].startsWith('Ben has somehow found out'));
 process.exit(failures ? 1 : 0);

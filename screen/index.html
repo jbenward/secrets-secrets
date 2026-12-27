@@ -13,6 +13,22 @@
     <select id="kin" class="kin" aria-label="Kin"></select>
   </header>
 
+  <div class="row">
+    <label class="field grow">Chatting as<select id="alias" aria-label="Alias you are chatting as"></select></label>
+  </div>
+  <details class="card" id="aliasBox">
+    <summary><b>Aliases and people</b> <span class="muted">(Copy and Paste moves them between your Kin apps)</span></summary>
+    <div class="stack" style="margin-top:8px">
+      <div class="row"><button id="txCopy" class="primary">Copy everything</button><button id="txPaste">Paste</button></div>
+      <div class="muted" id="txInfo2"></div>
+      <div id="pasteBox" class="hidden stack"><div class="muted">This device won't let the app read the clipboard directly. Press and hold in the box and tap Paste: it imports as soon as it lands.</div><textarea id="pasteTarget" rows="2" placeholder="Press and hold here, then tap Paste"></textarea></div>
+      <div class="muted" id="txInfo"></div>
+      <div class="muted">Give the Kindroid name exactly as it is in Kindroid, and any other names your Kin might use for you, so she knows who is who.</div>
+      <div id="aliasList" class="stack"></div>
+      <div class="row"><button id="aliasAdd">+ Add alias</button></div>
+    </div>
+  </details>
+
   <div class="section-label">Ask</div>
   <div class="stack">
     <div>
@@ -42,14 +58,14 @@
     <summary><b>Write your own</b> <span class="muted">(a secret you invent, including ones the Kin hasn't discovered)</span></summary>
     <div class="stack" style="margin-top:8px">
       <textarea id="ownText" rows="3" placeholder="e.g. Her sister secretly borrowed and never returned a bunch of her clothes."></textarea>
-      <input id="ownTarget" type="text" maxlength="80" placeholder="Who is it about? (optional)">
+      <input id="ownTarget" type="text" maxlength="80" list="peopleList" placeholder="Who is it about? (optional)">
       <label class="inline"><input id="ownUnknown" type="checkbox" checked><span>The Kin doesn't know this yet (undiscovered)</span></label>
       <div class="row" style="justify-content:flex-end"><button id="ownAdd" class="primary">Add to history</button></div>
     </div>
   </details>
 
   <div class="section-label"><span id="historyLabel">History</span>
-    <span class="row"><button class="link" id="selectAll">Select all</button><button class="link" id="clearSel">Clear</button></span>
+    <span class="row"><label class="inline small"><input id="allAliases" type="checkbox"><span>All aliases</span></label><button class="link" id="selectAll">Select all</button><button class="link" id="clearSel">Clear</button></span>
   </div>
   <div id="history" class="stack"></div>
 
@@ -66,7 +82,7 @@
           <option value="discover">Discover it now</option></optgroup>
         <optgroup label="Undo"><option value="retire">Take it back</option></optgroup>
       </select></label>
-      <label class="field grow" id="targetBox">Who<input id="target" type="text" maxlength="80"></label>
+      <label class="field grow" id="targetBox">Who<input id="target" type="text" maxlength="80" list="peopleList"></label>
     </div>
     <div class="muted" id="modeHelp"></div>
     <div id="textBox"><div class="muted">Wording (only for a single selected secret; you can edit it first)</div><textarea id="bringText" rows="3"></textarea></div>
@@ -87,8 +103,9 @@
     <div id="draftList" class="stack"></div>
     <div class="row" style="margin-top:8px"><button id="copyAll">Copy all</button><button id="saveDrafts">Save edits</button><button id="downloadDrafts">Download as text</button></div>
   </div>
+  <datalist id="peopleList"></datalist>
 </main>
 <script src="bridge.js"></script>
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

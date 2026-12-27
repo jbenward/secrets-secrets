@@ -116,3 +116,7 @@ Newest is first. The screen deletes items by writing this file itself.
 
 - **Re-ask later:** ask the same question a month on and show both answers side by side.
 - **Tell refresh:** realizations expire after 7 days, the platform maximum. A weekly refresh could re-tell ones the user pins. That would need a schedule trigger, so it costs a run a week.
+
+## Aliases and transfer (2026-12-27)
+
+`screen/lib/aliases.js` and `screen/lib/transfer.js` are the same files as in Random Events and The Other Life of a Kin (keep them identical). Aliases are one global list saved in `aliases.json`. Between apps, Copy everything puts a headed, delimited block on the clipboard (all aliases with details, and every Kin's people as The Other Life keeps them); Paste reads it (if the frame blocks clipboard reads, a box imports as soon as text is pasted into it) and merges. People are saved in `people.json` and feed the Who boxes. Secrets get `alias_id` / `alias_name`; the ask prompt names the alias (friend frame only) and "You know" with no Who uses it. Unverified on the platform: that a screen can read the clipboard from a button press (iPhone and desktop).
