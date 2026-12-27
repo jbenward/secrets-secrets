@@ -259,6 +259,49 @@ import * as T from './lib/transfer.js';
     return row;
   }
 
+  // ---------- Secrets she is keeping (private feed from the Relationships app) ----------
+  const relDone = new Set();
+  let relArmed = '';
+  function renderRel() {
+    const rel = data.rel || { items: [], looked: {} };
+    const box = $('relBox'); box.classList.toggle('hidden', !rel.items.length);
+    const list = $('relList'); list.textContent = '';
+    rel.items.forEach((x) => {
+      const card = el('div', 'card');
+      if (x.sealed && !(rel.looked || {})[x.id]) {
+        card.appendChild(el('div', null, 'Something she\'s keeping.'));
+        const look = el('button', 'primary', 'Look'); look.addEventListener('click', () => relDo(x.id, 'revealed'));
+        const r = el('div', 'row'); r.style.marginTop = '8px'; r.appendChild(look); card.appendChild(r);
+      } else {
+        const head = el('div', 'row'); head.appendChild(el('b', null, x.title || 'A secret'));
+        if (x.stage) head.appendChild(el('span', 'badge b-warn', x.stage));
+        card.appendChild(head);
+        card.appendChild(el('div', 'muted', [x.category, x.people.length ? 'with ' + x.people.join(', ') : '', x.since ? 'since ' + x.since : ''].filter(Boolean).join(' · ')));
+        card.appendChild(el('div', 'pre', x.text));
+        const conf = el('button', 'primary', 'She confesses'); conf.addEventListener('click', () => relDo(x.id, 'confessed'));
+        const tb = el('button', 'danger', relArmed === x.id ? 'Press again to take it back' : 'Take it back');
+        tb.addEventListener('click', () => { if (relArmed === x.id) { relArmed = ''; relDo(x.id, 'taken_back'); } else { relArmed = x.id; renderRel(); setTimeout(() => { if (relArmed === x.id) { relArmed = ''; renderRel(); } }, 4000); } });
+        const r = el('div', 'row'); r.style.marginTop = '8px'; r.append(conf, tb); card.appendChild(r);
+      }
+      list.appendChild(card);
+    });
+  }
+  // Runs the sync action (it reads the shared folder and passes back what was done). Fails soft.
+  async function relDo(threadId, what) {
+    if (busy || !kinId) return;
+    setBusy(true); setStatus(what === 'confessed' ? 'She is working out how to say it…' : 'Working…', 'busy');
+    const r = await Kin.action('relationships_sync', threadId ? { kin_id: kinId, thread_id: threadId, do: what } : { kin_id: kinId });
+    setBusy(false);
+    try { const d = await Kin.readJSON(path(), null); if (d && Array.isArray(d.items)) { if (what === 'confessed') { data = d; renderHistory(); } data.rel = d.rel || data.rel; } } catch { /* keep what is on screen */ }
+    renderRel(); setBusy(busy);
+    if (threadId) setStatus(r.ok ? (r.summary || 'Done.') : (r.summary || 'Could not do that.'), r.ok ? 'good' : 'bad');
+    else if (!r.ok) setStatus('Could not reach the Relationships app.', 'warn');
+  }
+  function syncRel(force) {
+    if (!kinId || busy || (!force && relDone.has(kinId))) return;
+    relDone.add(kinId); relDo('', '');
+  }
+
   function renderHistory() {
     const list = $('history'); list.textContent = '';
     $('historyLabel').textContent = `History · ${data.items.length} secret${data.items.length === 1 ? '' : 's'}`;
@@ -319,7 +362,8 @@ import * as T from './lib/transfer.js';
       setStatus('Could not read saved secrets. Nothing will be saved until it can.', 'bad');
     }
     [...selected].forEach((id) => { if (!data.items.some((it) => it.id === id)) selected.delete(id); });
-    renderHistory(); lastFilled = '\0'; syncBring(); setBusy(busy);
+    renderHistory(); renderRel(); lastFilled = '\0'; syncBring(); setBusy(busy);
+    if (canSave) syncRel();
   }
 
   async function initKins(msg) {
@@ -493,6 +537,7 @@ import * as T from './lib/transfer.js';
   $('ownAdd').addEventListener('click', addOwn);
   $('reveal').addEventListener('click', reveal);
   $('journal').addEventListener('click', journal);
+  $('relCheck').addEventListener('click', () => syncRel(true));
   $('deeper').addEventListener('click', goDeeper);
   $('copyAll').addEventListener('click', (e) => copyAll(e.target));
   $('del').addEventListener('click', del);

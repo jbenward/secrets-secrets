@@ -118,6 +118,11 @@ Newest is first. The screen deletes items by writing this file itself.
 - `ask_secret` with `parent_id` asks one layer deeper (`depth` max 4, `parent_id`, parent `children`). New layer is `sealed` while the parent is untold; `reveal_secrets` (any mode except tease/watched) unlocks its children. Sealed items can't be told.
 - Not built: turning a leak into a Random Events event (needs a change in the shared transfer format, owned by the Random Events thread).
 
+## Private feed from the Relationships app (2026-12-27)
+
+- Action `relationships_sync {kin_id, thread_id?, do?: revealed|confessed|taken_back}` reads `shared/relationships-private/<kin id, non [A-Za-z0-9_-] -> _>.json` (never `shared/relationships/`, the public feed) and mirrors it into `data.rel` in `secrets/<kin>.json`, kept apart from `items` and out of Copy everything. Replies are appended (ids kept, never rewritten) to `<same>.reply.json`; unwritten ones wait in `rel.pending`. `rel.done` hides items the other app hasn't removed yet. `confessed` asks the Kin for a first-person confession and saves it as a normal secret (category `confession`).
+- The screen syncs once per Kin per open (and on Check now). Fails soft: no feed means nothing shown. Unverified: that a run can read/write `shared/` for this program (guide says all the person's own programs can).
+
 ## Ideas not built yet (from the proposal)
 
 - **Re-ask later:** ask the same question a month on and show both answers side by side.

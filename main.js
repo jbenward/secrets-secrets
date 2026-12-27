@@ -5,6 +5,32 @@ import { readInput, resolveKin, kins, ask, tell, retire, getJSON, putJSON, end, 
 import { buildTells, tellKey, MODES } from './src/tells.js';
 
 const fileFor = (kinId) => `secrets/${kinId}.json`;
+// Private feed from the Relationships app (Ben's own account only; never shared/relationships/, which is public).
+const safeId = (id) => String(id).replace(/[^A-Za-z0-9_-]/g, '_');
+const relPath = (kinId) => `shared/relationships-private/${safeId(kinId)}.json`;
+const replyPath = (kinId) => `shared/relationships-private/${safeId(kinId)}.reply.json`;
+const REL_ACTIONS = ['revealed', 'confessed', 'taken_back'];
+
+const cleanRel = (i) => ({
+  id: String(i.id).slice(0, 80), title: String(i.title || '').slice(0, 80), category: String(i.category || '').slice(0, 20),
+  stage: String(i.stage || '').slice(0, 60), people: (Array.isArray(i.people) ? i.people : []).map((n) => String(n).slice(0, 60)).slice(0, 6),
+  text: String(i.text || '').slice(0, 900), since: String(i.since || '').slice(0, 40), sealed: i.sealed === true,
+});
+
+// Writes the queued answers to the Relationships app, keeping earlier ones. Fails soft.
+async function flushReplies(kinId, rel) {
+  if (!rel.pending.length) return true;
+  try {
+    const cur = await getJSON(replyPath(kinId), { actions: [] });
+    const actions = Array.isArray(cur.actions) ? cur.actions : [];
+    const have = new Set(actions.map((x) => x.id));
+    for (const p of rel.pending) if (!have.has(p.id)) actions.push(p);
+    await putJSON(replyPath(kinId), { actions });
+    rel.pending = [];
+    return true;
+  } catch { return false; }
+}
+
 const MAX_KEYS = 8; // most tell keys one secret can use (1 + continuation parts)
 const MAX_DEPTH = 4; // layers in a chain of secrets
 const WEEK = 168;   // the longest a tell can last, in hours
@@ -157,6 +183,51 @@ async function main() {
     return end(chapters.length < total
       ? `A private answer was saved to Secrets, Secrets (${chapters.length} of ${total} parts).`
       : parent ? 'A deeper private answer was saved to Secrets, Secrets.' : 'A private answer was saved to Secrets, Secrets.');
+  }
+
+  if (input.action === 'relationships_sync') {
+    const rel = (data.rel ||= { items: [], looked: {}, done: {}, pending: [] });
+    rel.looked ||= {}; rel.done ||= {}; rel.pending ||= [];
+    const act = REL_ACTIONS.includes(a.do) ? a.do : '';
+    const now = new Date().toISOString();
+    if (act) {
+      const id = String(a.thread_id || '');
+      const item = rel.items.find((x) => x.id === id);
+      if (!item) return end('That one is no longer there.');
+      if (!rel.pending.some((p) => p.threadId === id && p.action === act)) {
+        rel.pending.push({ id: `${id}-${act}-${Date.now().toString(36)}`, threadId: id, action: act, at: now });
+      }
+      if (act === 'revealed') rel.looked[id] = true;
+      if (act === 'confessed') {
+        const who = item.people.length ? ` It involves ${item.people.join(', ')}.` : '';
+        const reply = await ask([
+          'This is completely private. You will not remember being asked, and nothing you say here goes into your chat.',
+          `You have been keeping this from the person you chat with: "${item.text}"${who}`,
+          'Write what you would say if you finally confessed it to them, in your own voice, first person, 4 to 8 sentences, one paragraph.',
+          'Do not mention this setup.',
+        ].join(' '), kin.id);
+        data.items.unshift({
+          id: newId(), question: `(her confession: ${item.title})`, answer: reply.slice(0, 1900), parts: [reply.slice(0, 1900)], lens: 'secret',
+          category: 'confession', guard: 'friend', asked_at: now, status: 'hidden', journal: null, kind: 'own', rel_id: id,
+        });
+      }
+      if (act !== 'revealed') { rel.items = rel.items.filter((x) => x.id !== id); rel.done[id] = true; delete rel.looked[id]; }
+    }
+    let feed = null;
+    try { feed = await getJSON(relPath(kin.id), null); } catch { feed = null; }
+    if (feed && Array.isArray(feed.items)) {
+      const live = feed.items.filter((i) => i && i.id).slice(0, 20).map(cleanRel);
+      const ids = new Set(live.map((i) => i.id));
+      for (const k of Object.keys(rel.done)) if (!ids.has(k)) delete rel.done[k]; // the other app has caught up
+      for (const k of Object.keys(rel.looked)) if (!ids.has(k)) delete rel.looked[k];
+      rel.items = live.filter((i) => !rel.done[i.id]);
+      rel.synced_at = now;
+    }
+    const sent = await flushReplies(kin.id, rel);
+    await putJSON(path, data);
+    // Kept vague on purpose: this result reaches the chat.
+    if (act === 'confessed') return end('A confession was saved to Secrets, Secrets.');
+    return end(feed ? (sent ? 'Checked for secrets she is keeping.' : 'Checked for secrets she is keeping; the reply will be sent next time.') : 'Nothing to show from the Relationships app.');
   }
 
   let chosen = data.items.filter((it) => (a.ids || []).includes(it.id));
