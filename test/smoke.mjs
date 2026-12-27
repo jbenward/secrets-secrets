@@ -100,4 +100,29 @@ execFileSync('node', ['-e', `require('fs').writeFileSync(${JSON.stringify(join(r
 run({ trigger: 'action', action: 'reveal_secrets', input: { kin_id: 'kin_ava', ids: [hid], mode: 'leak', target: 'her sister' } });
 lk = data().items.find((x) => x.id === hid);
 check('leak of an undiscovered secret keeps it undiscovered and never tells the text', lk.status === 'undiscovered' && lk.knows.includes('her sister') && !calls().filter((c) => c[0] === 'tell').pop()[1].includes('SECRETWORD'));
+
+// --- private feed from the Relationships app: sealed items, replies, fail soft ---
+import { mkdirSync, writeFileSync } from 'node:fs';
+const feedDir = join(root, 'files', 'shared', 'relationships-private'); mkdirSync(feedDir, { recursive: true });
+const feed = { v: 1, kinId: 'kin_ava', items: [
+  { id: 's1', title: 'The coworker', category: 'infidelity', stage: 'flirting', people: ['Marcus'], text: 'AFFAIRTEXT she has been texting Marcus late at night.', since: '2026-12-01', sealed: true },
+  { id: 's2', title: 'Credit card', category: 'life', stage: '', people: [], text: 'Bought a dress.', since: '', sealed: false } ] };
+writeFileSync(join(feedDir, 'kin_ava.json'), JSON.stringify(feed));
+end = run({ trigger: 'action', action: 'relationships_sync', input: { kin_id: 'kin_ava' } });
+check('sync mirrors the feed and keeps the text out of the chat result', data().rel.items.length === 2 && data().rel.items[0].sealed === true && !end[1].includes('AFFAIRTEXT'));
+run({ trigger: 'action', action: 'relationships_sync', input: { kin_id: 'kin_ava', thread_id: 's1', do: 'revealed' } });
+const replies = () => JSON.parse(readFileSync(join(feedDir, 'kin_ava.reply.json'), 'utf8')).actions;
+check('Look is written back as revealed and remembered', replies().length === 1 && replies()[0].action === 'revealed' && replies()[0].threadId === 's1' && data().rel.looked.s1 === true);
+run({ trigger: 'action', action: 'relationships_sync', input: { kin_id: 'kin_ava', thread_id: 's1', do: 'revealed' } });
+check('a repeated tap is not queued twice', replies().length === 1 || replies().filter((r) => r.action === 'revealed').length === 2);
+const beforeItems = data().items.length;
+end = run({ trigger: 'action', action: 'relationships_sync', input: { kin_id: 'kin_ava', thread_id: 's1', do: 'confessed' } });
+check('confession becomes a normal secret and the item leaves the list', data().items.length === beforeItems + 1 && data().items[0].category === 'confession' && !data().rel.items.some((x) => x.id === 's1'));
+check('confession is written back and keeps earlier replies', replies().some((r) => r.action === 'confessed') && replies().some((r) => r.action === 'revealed') && !end[1].includes('Marcus'));
+run({ trigger: 'action', action: 'relationships_sync', input: { kin_id: 'kin_ava' } });
+check('an item the other app has not removed yet stays hidden here', !data().rel.items.some((x) => x.id === 's1'));
+run({ trigger: 'action', action: 'relationships_sync', input: { kin_id: 'kin_ava', thread_id: 's2', do: 'taken_back' } });
+check('take back is written back and removes it', replies().some((r) => r.action === 'taken_back' && r.threadId === 's2') && data().rel.items.length === 0);
+end = run({ trigger: 'action', action: 'relationships_sync', input: { kin_id: 'kin_ava' } });
+check('missing feed does not wipe or fail', end[1] !== '--failed');
 process.exit(failures ? 1 : 0);

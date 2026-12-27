@@ -176,6 +176,33 @@
       "by": [
         "user"
       ]
+    },
+    {
+      "name": "relationships_sync",
+      "description": "Only used from the Secrets screen: checks the Relationships app for secrets the Kin is keeping and passes back what the user did with them.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kin_id": {
+            "type": "string"
+          },
+          "thread_id": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "do": {
+            "type": "string",
+            "enum": [
+              "revealed",
+              "confessed",
+              "taken_back"
+            ]
+          }
+        }
+      },
+      "by": [
+        "user"
+      ]
     }
   ],
   "grants": [
