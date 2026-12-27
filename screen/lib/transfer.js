@@ -1,0 +1,115 @@
+// Moves the user's aliases and the people in their Kins' lives between Kin apps with one copy and one paste.
+// Pure functions plus two small clipboard helpers. Keep this file (and aliases.js) identical in every app.
+import { readAliasFile } from './aliases.js';
+
+export const FORMAT = 'kin-apps-transfer';
+export const BEGIN = '=====BEGIN KIN-APPS-TRANSFER=====';
+export const END = '=====END KIN-APPS-TRANSFER=====';
+
+const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const str = (v, n) => String(v ?? '').slice(0, n);
+const EPOCH = '1970-01-01T00:00:00.000Z';
+
+// One person (or pet) in a Kin's life, as The Other Life of a Kin keeps them.
+export function normalizePerson(p) {
+  if (!p || !String(p.name || '').trim()) return null;
+  return {
+    id: str(p.id || '', 60),
+    name: str(p.name, 60).trim(),
+    relation: str(p.relation, 120),
+    blurb: str(p.blurb, 500),
+    canon: str(p.canon, 500),
+    issue: str(p.issue, 500),
+    issue_status: ['none', 'open', 'simmering', 'resolved'].includes(p.issue_status) ? p.issue_status : 'none',
+    closeness: Array.isArray(p.closeness) ? p.closeness.slice(-20).map((c) => ({ at: c?.at, score: Number(c?.score) || 0 })) : [],
+    source: str(p.source || '', 20),
+    added_at: p.added_at || EPOCH,
+    updated_at: p.updated_at || p.added_at || EPOCH,
+  };
+}
+
+// circles: { [kinId]: { kinName, people: [] } }
+export function normalizeCircles(raw) {
+  const out = {};
+  for (const [kinId, c] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
+    const people = (Array.isArray(c?.people) ? c.people : []).map(normalizePerson).filter(Boolean);
+    out[kinId] = { kinName: str(c?.kinName, 60), people };
+  }
+  return out;
+}
+
+// Merge circles: per Kin, people are the same when their names match; the newer edit wins.
+// Returns { circles, added, updated } counting people.
+export function mergeCircles(base, incoming) {
+  const out = normalizeCircles(base);
+  let added = 0;
+  let updated = 0;
+  for (const [kinId, c] of Object.entries(normalizeCircles(incoming))) {
+    const cur = out[kinId] || (out[kinId] = { kinName: c.kinName, people: [] });
+    if (c.kinName) cur.kinName = c.kinName;
+    for (const p of c.people) {
+      const i = cur.people.findIndex((x) => norm(x.name) === norm(p.name));
+      if (i < 0) { cur.people.push(p); added++; } else if (Date.parse(p.updated_at) > Date.parse(cur.people[i].updated_at)) {
+        cur.people[i] = { ...p, id: cur.people[i].id || p.id }; updated++;
+      }
+    }
+  }
+  return { circles: out, added, updated };
+}
+
+export function peopleNames(circles, kinId) {
+  return (circles?.[kinId]?.people || []).map((p) => p.name);
+}
+
+const APP_NAMES = { 'random-events': 'Random Events', 'secrets-secrets': 'Secrets, Secrets', 'other-life': 'The Other Life of a Kin' };
+
+// The text that goes on the clipboard. The first line is for a human who pastes it somewhere by mistake.
+export function buildTransfer({ from, aliases = [], circles = {}, now = new Date().toISOString() }) {
+  const data = { format: FORMAT, version: 1, from, at: now, aliases, circles: normalizeCircles(circles) };
+  const n = Object.values(data.circles).reduce((s, c) => s + c.people.length, 0);
+  return [
+    `Kin apps transfer, copied from ${APP_NAMES[from] || from} on ${now.slice(0, 10)}: ${aliases.filter((a) => !a.deleted).length === 1 ? '1 alias' : `${aliases.filter((a) => !a.deleted).length} aliases`}, ${n === 1 ? '1 person' : `${n} people`}. Open any of your Kin apps and press Paste to bring it in.`,
+    BEGIN,
+    JSON.stringify(data),
+    END,
+  ].join('\n');
+}
+
+// Finds a transfer anywhere in the clipboard text. Returns { ok: true, aliases, circles, from, at } or { ok: false, error }.
+export function parseTransfer(text) {
+  const src = String(text || '');
+  const a = src.indexOf(BEGIN);
+  const b = src.indexOf(END, a + BEGIN.length);
+  if (a < 0 || b < 0) return { ok: false, error: src.trim() ? "The clipboard doesn't hold a Kin apps transfer. Press Copy in another Kin app first." : 'The clipboard is empty. Press Copy in another Kin app first.' };
+  let data;
+  try { data = JSON.parse(src.slice(a + BEGIN.length, b).trim()); } catch { return { ok: false, error: 'The transfer looks cut off or changed, so nothing was imported. Copy it again.' }; }
+  if (!data || data.format !== FORMAT) return { ok: false, error: "That isn't a Kin apps transfer." };
+  if (Number(data.version) > 1) return { ok: false, error: 'That transfer is from a newer version of the apps. Update this app first.' };
+  return { ok: true, from: data.from || '', at: data.at || '', aliases: readAliasFile(data.aliases), circles: normalizeCircles(data.circles) };
+}
+
+export function describeImport({ aliasCount, added, updated, skippedKins }) {
+  const bits = [];
+  if (aliasCount) bits.push(`${aliasCount} alias${aliasCount === 1 ? '' : 'es'}`);
+  if (added || updated) bits.push(`${added} new and ${updated} updated people`);
+  const msg = bits.length ? `Brought in ${bits.join(' and ')}.` : 'Nothing new: everything in it was already here.';
+  return skippedKins ? `${msg} ${skippedKins} Kin${skippedKins === 1 ? '' : 's'} in it aren't attached to this app, so their people were left out.` : msg;
+}
+
+// ---- clipboard (browser only) ----
+
+export async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* blocked in the frame: fall back */ }
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { /* not allowed */ }
+  ta.remove();
+  return ok;
+}
+
+// Reads the clipboard when the frame allows it; null when it doesn't (the caller then shows a paste target).
+export async function readClipboard() {
+  try { return await navigator.clipboard.readText(); } catch { return null; }
+}
