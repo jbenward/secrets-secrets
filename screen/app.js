@@ -117,7 +117,7 @@ import * as T from './lib/transfer.js';
     if (text === null) { $('pasteBox').classList.remove('hidden'); $('pasteTarget').focus(); return; }
     importTransfer(text);
   }
-  function importTransfer(text) {
+  async function importTransfer(text) {
     const r = T.parseTransfer(text);
     if (!r.ok) return txStatus(r.error, 'bad');
     const before = new Map(aliases.map((a) => [a.id, JSON.stringify(a)]));
@@ -128,9 +128,40 @@ import * as T from './lib/transfer.js';
     const merged = T.mergeCircles(circles, r.circles);
     circles = merged.circles;
     if (merged.added || merged.updated) Kin.writeJSON(PEOPLE_FILE, circles).catch(() => txStatus('Could not save the people.', 'bad'));
+    const secretCount = await addPastedSecrets(r.secrets);
     $('pasteBox').classList.add('hidden'); $('pasteTarget').value = '';
-    txStatus(T.describeImport({ aliasCount: changed, added: merged.added, updated: merged.updated, skippedKins: 0 }), 'good');
+    txStatus(T.describeImport({ aliasCount: changed, added: merged.added, updated: merged.updated, skippedKins: 0, secretCount }), 'good');
     renderAliasPick(); renderAliasList(); renderPeopleHints(); renderHistory();
+  }
+
+  // Secrets sent from another app (a Random Events recap): added to that Kin's history, once each.
+  async function addPastedSecrets(list) {
+    let n = 0;
+    const attached = new Set(kinsList.map((k) => k.id));
+    const byKin = {};
+    list.filter((x) => attached.has(x.kin)).forEach((x) => { (byKin[x.kin] ||= []).push(x); });
+    for (const [kid, items] of Object.entries(byKin)) {
+      const doc = kid === kinId ? data : await Kin.readJSON(`secrets/${kid}.json`, { items: [] }).catch(() => null);
+      if (!doc || !Array.isArray(doc.items)) continue;
+      const have = new Set(doc.items.map((it) => it.id));
+      let touched = false;
+      for (const x of items) {
+        const id = x.id || `p_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+        if (have.has(id)) continue;
+        doc.items.unshift({
+          id, question: '(from Random Events)', answer: x.text, parts: [x.text], kind: 'own', lens: 'secret',
+          category: x.known ? 'from events' : 'undiscovered', guard: 'friend', asked_at: x.at, status: x.known ? 'hidden' : 'undiscovered', journal: null,
+          alias_id: x.alias_id || undefined, alias_name: x.alias_name || undefined,
+          told: x.about ? { mode: '', target: x.about, text: '' } : null,
+        });
+        n++; touched = true;
+      }
+      if (touched) {
+        try { await Kin.writeJSON(`secrets/${kid}.json`, doc); } catch { txStatus('Could not save the secret.', 'bad'); n = 0; }
+      }
+    }
+    if (n) { renderHistory(); setBusy(busy); }
+    return n;
   }
 
   function aliasInfo() {
