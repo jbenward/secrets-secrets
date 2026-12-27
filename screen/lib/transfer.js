@@ -57,6 +57,17 @@ export function mergeCircles(base, incoming) {
   return { circles: out, added, updated };
 }
 
+// A secret on its way from another app (for example a Random Events recap) into Secrets, Secrets.
+export function normalizeSecret(x) {
+  if (!x || !String(x.text || '').trim()) return null;
+  return {
+    id: str(x.id || '', 80), kin: str(x.kin, 80), text: str(x.text, 1900).trim(), about: str(x.about, 80),
+    alias_id: str(x.alias_id || '', 60), alias_name: str(x.alias_name || '', 60), source: str(x.source || '', 40),
+    known: x.known === true, // the Kin already knows it (she told it in a recap) rather than a hidden event
+    at: x.at || EPOCH,
+  };
+}
+
 export function peopleNames(circles, kinId) {
   return (circles?.[kinId]?.people || []).map((p) => p.name);
 }
@@ -64,9 +75,12 @@ export function peopleNames(circles, kinId) {
 const APP_NAMES = { 'random-events': 'Random Events', 'secrets-secrets': 'Secrets, Secrets', 'other-life': 'The Other Life of a Kin' };
 
 // The text that goes on the clipboard. The first line is for a human who pastes it somewhere by mistake.
-export function buildTransfer({ from, aliases = [], circles = {}, now = new Date().toISOString() }) {
-  const data = { format: FORMAT, version: 1, from, at: now, aliases, circles: normalizeCircles(circles) };
+export function buildTransfer({ from, aliases = [], circles = {}, secrets = [], now = new Date().toISOString() }) {
+  const data = { format: FORMAT, version: 1, from, at: now, aliases, circles: normalizeCircles(circles), secrets: secrets.map(normalizeSecret).filter(Boolean) };
   const n = Object.values(data.circles).reduce((s, c) => s + c.people.length, 0);
+  if (data.secrets.length && !n && !aliases.length) {
+    return [`Kin apps transfer, copied from ${APP_NAMES[from] || from} on ${now.slice(0, 10)}: ${data.secrets.length === 1 ? '1 secret' : `${data.secrets.length} secrets`}. Open Secrets, Secrets and press Paste to add ${data.secrets.length === 1 ? 'it' : 'them'}.`, BEGIN, JSON.stringify(data), END].join('\n');
+  }
   return [
     `Kin apps transfer, copied from ${APP_NAMES[from] || from} on ${now.slice(0, 10)}: ${aliases.filter((a) => !a.deleted).length === 1 ? '1 alias' : `${aliases.filter((a) => !a.deleted).length} aliases`}, ${n === 1 ? '1 person' : `${n} people`}. Open any of your Kin apps and press Paste to bring it in.`,
     BEGIN,
@@ -85,11 +99,12 @@ export function parseTransfer(text) {
   try { data = JSON.parse(src.slice(a + BEGIN.length, b).trim()); } catch { return { ok: false, error: 'The transfer looks cut off or changed, so nothing was imported. Copy it again.' }; }
   if (!data || data.format !== FORMAT) return { ok: false, error: "That isn't a Kin apps transfer." };
   if (Number(data.version) > 1) return { ok: false, error: 'That transfer is from a newer version of the apps. Update this app first.' };
-  return { ok: true, from: data.from || '', at: data.at || '', aliases: readAliasFile(data.aliases), circles: normalizeCircles(data.circles) };
+  return { ok: true, from: data.from || '', at: data.at || '', aliases: readAliasFile(data.aliases), circles: normalizeCircles(data.circles), secrets: (Array.isArray(data.secrets) ? data.secrets : []).map(normalizeSecret).filter(Boolean) };
 }
 
-export function describeImport({ aliasCount, added, updated, skippedKins }) {
+export function describeImport({ aliasCount, added, updated, skippedKins, secretCount = 0 }) {
   const bits = [];
+  if (secretCount) bits.push(`${secretCount} secret${secretCount === 1 ? '' : 's'}`);
   if (aliasCount) bits.push(`${aliasCount} alias${aliasCount === 1 ? '' : 'es'}`);
   if (added || updated) bits.push(`${added} new and ${updated} updated people`);
   const msg = bits.length ? `Brought in ${bits.join(' and ')}.` : 'Nothing new: everything in it was already here.';
