@@ -1,6 +1,7 @@
 import * as A from './lib/aliases.js';
 import * as T from './lib/transfer.js';
 import * as SP from './lib/syncpanel.js';
+import * as CH from './lib/chrome.js';
 
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -48,7 +49,36 @@ import * as SP from './lib/syncpanel.js';
   const PEOPLE_FILE = 'people.json';
   let circles = {}; // people in each Kin's life, pasted in from The Other Life of a Kin
 
-  function setStatus(text, kind) { $('statusText').textContent = text; $('statusDot').className = 'dot ' + (kind || ''); }
+  function setStatus(text, kind) {
+    $('statusText').textContent = text; $('statusDot').className = 'dot ' + (kind || '');
+    chrome.setStatus({ good: 'ok', busy: 'busy', warn: 'wait', bad: 'bad' }[kind] || 'ok', text);
+  }
+  const chrome = CH.mountChrome({
+    host: $('chrome'), title: 'Secrets, Secrets', tab: 'secrets',
+    tabs: [['secrets', 'Secrets'], ['people', 'People & sync'], ['how', 'How to use']],
+    onKin: async (id) => { kinId = id; selected.clear(); $('drafts').classList.add('hidden'); await load(); },
+    onAlias: async (id) => {
+      aliasId = id; renderHistory();
+      if (canSave) { data.alias_id = aliasId; try { await Kin.writeJSON(path(), data); } catch {} }
+    },
+    onTab: (t) => { CH.showPane(t); if (t === 'people') drawSync(); },
+  });
+  $('howHost').innerHTML = CH.howToHtml({ app: 'secrets-secrets', name: 'Secrets, Secrets',
+    basics: [
+      'Pick your Kin (Working Kin) and who you are chatting as (My alias) at the top.',
+      'On Secrets, choose a Kind (secret, memory, worry, desire, dream, rumor), a Length and how many Parts, then pick a starter or write your own question.',
+      'Move the Guard slider: low is an oldest friend, high is a diary no one reads. Press Send. The answer is kept out of her memory.',
+      'Select secrets in History and use Bring back as to decide how they surface: a private realization, a worry, a leak, or let it surface by itself.',
+      'Write your own lets you invent a secret she has not discovered yet.',
+    ],
+    tips: [
+      'Try Let it surface by itself with Keep fresh weekly. The secret becomes part of her story without you pushing it.',
+      'Go deeper on a selected secret to find what is underneath it. Up to four layers.',
+      'Add the people in her life under People & sync, so secrets can be about, or leak to, real names.',
+      'Random Events recaps can become secrets with one press, and Relationships can hand over what she is keeping private.',
+      'Her answers are one paragraph of about 1,900 characters at most, so use Parts for longer stories.',
+    ] });
+
   function setBusy(b) {
     busy = b;
     ['send', 'reveal', 'journal', 'del'].forEach((id) => { $(id).disabled = b || (id !== 'send' && !selected.size) || (!canSave && id !== 'send'); });
@@ -79,12 +109,7 @@ import * as SP from './lib/syncpanel.js';
   const currentAlias = () => liveAliases().find((a) => a.id === aliasId) || null;
 
   function renderAliasPick() {
-    const sel = $('alias'); sel.textContent = '';
-    const live = liveAliases();
-    if (!live.length) { const o = el('option', null, 'Not set (add one below)'); o.value = ''; sel.appendChild(o); }
-    live.forEach((a) => { const o = el('option', null, a.name || 'Unnamed'); o.value = a.id; sel.appendChild(o); });
-    if (!live.some((a) => a.id === aliasId)) aliasId = (live[0] || {}).id || '';
-    sel.value = aliasId;
+    aliasId = chrome.setAliases(liveAliases(), aliasId);
   }
   function renderAliasList() {
     const box = $('aliasList'); box.textContent = '';
@@ -297,6 +322,7 @@ import * as SP from './lib/syncpanel.js';
     renderRel(); setBusy(busy);
     if (threadId) setStatus(r.ok ? (r.summary || 'Done.') : (r.summary || 'Could not do that.'), r.ok ? 'good' : 'bad');
     else if (!r.ok) setStatus('Could not reach the Relationships app.', 'warn');
+    else setStatus('Ready. Pick a Kin and ask a question.', 'good');
   }
   function syncRel(force) {
     if (!kinId || busy || (!force && relDone.has(kinId))) return;
@@ -372,12 +398,10 @@ import * as SP from './lib/syncpanel.js';
     // The host re-sends 'kins' on other events; ignore empty or unchanged lists so the choice is never lost.
     if (!incoming.length && kinsList.length) return;
     if (kinsList.length && JSON.stringify(incoming.map((k) => [k.id, k.name])) === JSON.stringify(kinsList.map((k) => [k.id, k.name]))) return;
-    kinsList = incoming;
-    const sel = $('kin'); sel.textContent = '';
-    kinsList.forEach((k) => { const o = el('option', null, k.name); o.value = k.id; sel.appendChild(o); });
+    kinsList = CH.sortKins(incoming);
     const current = msg && typeof msg.current === 'string' ? msg.current : '';
     const keep = kinsList.find((k) => k.id === kinId) ? kinId : (kinsList.find((k) => k.id === current) || kinsList[0] || {}).id || '';
-    kinId = keep; sel.value = keep;
+    kinId = keep; chrome.setKins(kinsList, keep);
     if (!kinsList.length) setStatus('No Kin is attached yet. Open this app’s settings → Kins to add one.', 'warn');
     selected.clear(); await load();
   }
@@ -521,16 +545,11 @@ import * as SP from './lib/syncpanel.js';
     return false;
   }
 
-  $('alias').addEventListener('change', async (e) => {
-    aliasId = e.target.value; renderHistory();
-    if (canSave) { data.alias_id = aliasId; try { await Kin.writeJSON(path(), data); } catch {} }
-  });
   $('allAliases').addEventListener('change', renderHistory);
   $('txCopy').addEventListener('click', txCopy);
   $('txPaste').addEventListener('click', txPaste);
   T.listenForPaste(importTransfer);
   $('aliasAdd').addEventListener('click', () => { aliases.push(A.newAlias('')); saveAliases(); renderAliasPick(); renderAliasList(); const ins = $('aliasList').querySelectorAll('input[type=text]'); ins[ins.length - 4]?.focus(); });
-  $('kin').addEventListener('change', async (e) => { kinId = e.target.value; selected.clear(); $('drafts').classList.add('hidden'); await load(); });
   $('send').addEventListener('click', sendQuestion);
   $('question').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendQuestion(); } });
   $('bringMode').addEventListener('change', renderMode);
@@ -559,6 +578,7 @@ import * as SP from './lib/syncpanel.js';
   const startSync = async () => { await SP.loadPanel(panel); drawSync(); if (panel.key && (await SP.applyInbox(panel))) drawSync(); };
 
   renderStarters(); renderMode(); setBusy(false);
+  setStatus('Ready. Pick a Kin and ask a question.', 'good');
   Kin.onKins(initKins);
   syncAliases().then(() => { renderAliasPick(); renderAliasList(); renderPeopleHints(); }).then(() => Kin.kins()).then(initKins).then(startSync);
 })();
