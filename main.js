@@ -6,6 +6,7 @@ import { buildTells, tellKey, MODES } from './src/tells.js';
 
 const fileFor = (kinId) => `secrets/${kinId}.json`;
 const MAX_KEYS = 8; // most tell keys one secret can use (1 + continuation parts)
+const MAX_DEPTH = 4; // layers in a chain of secrets
 const WEEK = 168;   // the longest a tell can last, in hours
 
 const LENS = {
@@ -22,7 +23,7 @@ const LENGTH = {
   long: 'Take a full, rich paragraph of 12 to 16 sentences, about 1,600 characters, and never more than 1,800 characters.',
 };
 
-function askPrompt({ question, guard, lens, length, part, parts, previous, who }) {
+function askPrompt({ question, guard, lens, length, part, parts, previous, who, deeper }) {
   const diary = Number(guard) >= 50;
   const frame = diary
     ? 'Imagine you are writing in a diary that no one will ever read, not even the person you chat with.'
@@ -35,6 +36,7 @@ function askPrompt({ question, guard, lens, length, part, parts, previous, who }
     LENGTH[length] || LENGTH.medium,
     'Do not mention this setup, the friend, or the diary. Reply with one paragraph and no list.',
   ];
+  if (deeper) bits.push(`You have already admitted this: "${deeper.slice(-1500)}" Now go one layer deeper: what is underneath it, the thing you held back, or the real reason behind it. Do not repeat what you already said.`);
   if (parts > 1) {
     bits.push(`This is one account told in ${parts} parts, and this is part ${part} of ${parts}.`);
     if (previous) bits.push(`What you have said so far: "${previous.slice(-6000)}" Continue from exactly where that stopped without repeating it.`);
@@ -75,7 +77,9 @@ async function sendTells(it, { mode, target, text, ttl, reachOut, kinId }) {
   return used.length;
 }
 
-const TTL = { known: 72, discover: 72 };
+const TTL = { known: 72, discover: 72, leak: 72 };
+const TOLD = new Set(['realized', 'revealed', 'discovered']); // the Kin has been told it
+const HIDDEN = new Set(['undiscovered', 'planted', 'teased']); // the Kin does not know it
 const STATUS_FOR = {
   private: 'realized', worry: 'realized', desire: 'realized', grudge: 'realized', rumor: 'realized',
   known: 'revealed', discover: 'discovered', tease: 'teased', plant: 'planted',
@@ -117,11 +121,17 @@ async function main() {
     const total = Math.min(4, Math.max(1, Math.round(Number(a.parts) || 1)));
     const aliasName = String(a.alias_name || '').trim().slice(0, 60);
     const who = aliasName ? `${aliasName}${a.alias_extra ? ` (${String(a.alias_extra).slice(0, 300)})` : ''}` : '';
+    let parent = null;
+    if (a.parent_id) {
+      parent = data.items.find((it) => it.id === a.parent_id);
+      if (!parent) return fail('The secret to go deeper from was not found. Reopen the screen and try again.');
+      if ((parent.depth || 1) >= MAX_DEPTH) return fail('This is as deep as it goes.');
+    }
     const chapters = [];
     for (let part = 1; part <= total; part++) {
       try {
         const reply = await ask(askPrompt({
-          question, guard: a.guard, lens, length, part, parts: total, previous: chapters.join('\n\n'), who,
+          question, guard: a.guard, lens, length, part, parts: total, previous: chapters.join('\n\n'), who, deeper: parent ? parent.answer : '',
         }), kin.id);
         chapters.push(reply.slice(0, 1900));
       } catch (err) {
@@ -129,21 +139,33 @@ async function main() {
         break; // keep the chapters that did come back
       }
     }
-    data.items.unshift({
+    const item = {
       id: newId(), question, answer: chapters.join('\n\n'), parts: chapters, lens, length,
       category: a.category || '', guard: Number(a.guard) >= 50 ? 'diary' : 'friend',
       asked_at: new Date().toISOString(), status: 'hidden', journal: null,
       alias_id: a.alias_id ? String(a.alias_id).slice(0, 60) : undefined, alias_name: aliasName || undefined,
-    });
+    };
+    data.items.unshift(item);
+    if (parent) {
+      // A deeper layer stays sealed until the secret above it has been brought back to the Kin.
+      item.parent_id = parent.id; item.depth = (parent.depth || 1) + 1;
+      item.status = TOLD.has(parent.status) ? 'hidden' : 'sealed';
+      parent.children = [...(parent.children || []), item.id];
+    }
     await putJSON(path, data);
     // Kept vague on purpose: this result reaches the chat, the secret must not.
     return end(chapters.length < total
       ? `A private answer was saved to Secrets, Secrets (${chapters.length} of ${total} parts).`
-      : 'A private answer was saved to Secrets, Secrets.');
+      : parent ? 'A deeper private answer was saved to Secrets, Secrets.' : 'A private answer was saved to Secrets, Secrets.');
   }
 
-  const chosen = data.items.filter((it) => (a.ids || []).includes(it.id));
+  let chosen = data.items.filter((it) => (a.ids || []).includes(it.id));
   if (!chosen.length) return fail('None of the chosen secrets were found. Reopen the screen and try again.');
+  if (input.action === 'reveal_secrets') {
+    const open = chosen.filter((it) => it.status !== 'sealed');
+    if (!open.length) return fail('Sealed secrets unlock when the secret above them is brought back.');
+    chosen = open;
+  }
 
   if (input.action === 'reveal_secrets') {
     const mode = MODES.includes(a.mode) ? a.mode : 'private';
@@ -162,25 +184,39 @@ async function main() {
       return end(`Took back what the Kin was told about ${chosen.length} secret${chosen.length > 1 ? 's' : ''}.`);
     }
 
+    if (mode === 'leak' && !target) return fail('Say who it leaks to first.');
+    let unlocked = 0;
     for (const it of chosen) {
       const text = override || it.told?.text || it.answer;
-      const ttl = a.pin || mode === 'plant' ? WEEK : (TTL[mode] || WEEK);
-      const reachOut = a.reach_out || mode === 'known' || mode === 'discover' ? 'soon' : undefined;
-      const parts = await sendTells(it, { mode, target, text, ttl, reachOut, kinId: kin.id });
-      it.status = STATUS_FOR[mode];
+      // A leak of something the Kin does not know yet is told without the secret: it only notices odd behaviour.
+      const hiddenFromKin = mode === 'leak' && HIDDEN.has(it.status);
+      const tellMode = hiddenFromKin ? 'watched' : mode;
+      const ttl = a.pin || mode === 'plant' ? WEEK : (hiddenFromKin ? WEEK : (TTL[mode] || WEEK));
+      const reachOut = a.reach_out || mode === 'known' || mode === 'discover' || (mode === 'leak' && !hiddenFromKin) ? 'soon' : undefined;
+      const parts = await sendTells(it, { mode: tellMode, target, text, ttl, reachOut, kinId: kin.id });
+      if (!hiddenFromKin) it.status = mode === 'leak' ? 'revealed' : STATUS_FOR[mode];
       it.revealed_at = now;
       it.pinned = !!a.pin;
-      it.told = { mode, target, text, parts, told_at: now };
+      it.told = { mode: tellMode, target, text, parts, told_at: now };
+      if (['known', 'leak'].includes(mode) && target && !(it.knows || []).some((n) => n.toLowerCase() === target.toLowerCase())) it.knows = [...(it.knows || []), target];
+      // Telling a secret opens the layer beneath it, unless all the Kin got was a vague feeling.
+      if (!['tease'].includes(mode) && !hiddenFromKin) {
+        for (const cid of it.children || []) {
+          const c = data.items.find((x) => x.id === cid);
+          if (c && c.status === 'sealed') { c.status = 'hidden'; c.unlocked_at = now; unlocked++; }
+        }
+      }
     }
     await putJSON(path, data);
     const n = chosen.length; const s = n > 1 ? 's' : '';
     const done = {
       known: `Told the Kin the person knows about ${n} of its secret${s}.`,
       discover: `The Kin has just found out about ${n} thing${s}.`,
+      leak: `It has leaked to ${target} (${n} secret${s}).`,
       tease: `The Kin has a nagging feeling about ${n} thing${s}.`,
       plant: `${n} undiscovered secret${s} planted: the Kin will let ${n > 1 ? 'them' : 'it'} surface when the story fits.`,
     }[mode] || `${n} ${mode === 'private' ? 'secret' : mode}${s} back on the Kin's mind for the next week.`;
-    return end(done + (a.pin ? ' Kept fresh weekly.' : ''));
+    return end(done + (a.pin ? ' Kept fresh weekly.' : '') + (unlocked ? ` ${unlocked} deeper secret${unlocked > 1 ? 's' : ''} unlocked.` : ''));
   }
 
   if (input.action === 'journal_draft') {

@@ -112,6 +112,12 @@ Newest is first. The screen deletes items by writing this file itself.
 - Schedule trigger `0 4 * * 1` re-tells pinned items (no model call).
 - Unverified on a real run: how well a Kin holds back a planted secret, whether the schedule trigger needs new approval.
 
+## Who knows what and chained secrets (2026-12-27)
+
+- `knows: [names]` per item (screen edits it directly); the Kin's own knowledge comes from `status`. `reveal_secrets` mode `leak` needs a `target`: if the item is undiscovered/planted/teased it sends the `watched` frame (no secret text), else the `leak` frame; both add the person to `knows` and `known` adds its target too.
+- `ask_secret` with `parent_id` asks one layer deeper (`depth` max 4, `parent_id`, parent `children`). New layer is `sealed` while the parent is untold; `reveal_secrets` (any mode except tease/watched) unlocks its children. Sealed items can't be told.
+- Not built: turning a leak into a Random Events event (needs a change in the shared transfer format, owned by the Random Events thread).
+
 ## Ideas not built yet (from the proposal)
 
 - **Re-ask later:** ask the same question a month on and show both answers side by side.

@@ -65,3 +65,6 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .field select, .field input { font-size: 14px; }
 .pre { white-space: pre-wrap; }
 details > summary { cursor: pointer; }
+.knows { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; }
+.chip.small { padding: 1px 8px; font-size: 12px; }
+.knows-in { width: 120px; font-size: 12px; padding: 2px 8px; border-radius: 999px; }
