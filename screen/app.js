@@ -550,6 +550,7 @@ import * as SP from './lib/syncpanel.js';
 
   // Sync between apps (the sync server): the card, the sharing boxes, and applying what other apps sent.
   const panel = SP.makePanel({
+    onChange: (on) => { const b = $('txBox'), n = $('txSyncNote'); if (b) b.classList.toggle('hidden', !!on); if (n) n.classList.toggle('hidden', !on); },
     read: (f, fb) => Kin.readJSON(f, fb).catch(() => fb), write: (f, v) => Kin.writeJSON(f, v).catch(() => {}),
     kins: () => kinsList, kinId: () => kinId, toast: (t) => txStatus(t, 'good'),
     runAction: (n) => Kin.action(n, {}).catch(() => ({ ok: false })), importText: (t) => importTransfer(t), replacedBy: (c) => SP.replacedBy(circles, c),

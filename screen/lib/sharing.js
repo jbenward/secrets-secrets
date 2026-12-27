@@ -26,7 +26,7 @@ export function sharingCard(sharing, kins, { kinId = null } = {}) {
     return `<label class="row"><span class="grow">${esc(name)}</span><select data-sharekin="${esc(id)}"><option value="">Use the setting for all Kins (${s.sync})</option><option value="on" ${own === 'on' ? 'selected' : ''}>On</option><option value="off" ${own === 'off' ? 'selected' : ''}>Off</option></select></label>`;
   };
   const list = (kinId ? kins.filter((k) => k.id === kinId) : kins);
-  return `<div class="card"><h2>Sharing with other apps</h2>
+  return `<div class="card"><h2>Sharing people and characters with other apps</h2>
     <label class="row"><span class="grow">All Kins</span><select id="shareAll"><option value="on" ${s.sync === 'on' ? 'selected' : ''}>On</option><option value="off" ${s.sync === 'off' ? 'selected' : ''}>Off</option></select></label>
     ${list.length ? `<p class="small muted">For one Kin you can override that:</p>${list.map((k) => row(k.id, k.name || k.id)).join('')}` : ''}
     <p class="small muted">On means this app shares through the sync server (needs a sync key, see below). Your characters (aliases) follow the setting for all Kins.</p></div>`;

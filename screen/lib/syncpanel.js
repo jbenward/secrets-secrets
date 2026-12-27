@@ -29,19 +29,20 @@ export function drawPanel(p, host) {
     + (p.key ? `<div class="card"><p><button data-sync-now>Sync now</button></p><p class="small muted">${when} Apps also sync by themselves when they run. A person an incoming edit replaces is kept in sync/replaced.json, so nothing is lost silently.</p></div>` : '');
   const q = (s) => host.querySelector(s);
   const redraw = () => drawPanel(p, host);
+  if (p.onChange) p.onChange(!!p.key); // the app hides its copy-and-paste boxes while sync is on
   q('#shareAll')?.addEventListener('change', async (e) => { p.sharing = normalizeSharing({ ...p.sharing, sync: e.target.value }); await p.write(SHARING_FILE, p.sharing); redraw(); });
   host.querySelectorAll('[data-sharekin]').forEach((s) => s.addEventListener('change', async () => {
     const kins = { ...p.sharing.kins }; if (s.value) kins[s.dataset.sharekin] = s.value; else delete kins[s.dataset.sharekin];
     p.sharing = normalizeSharing({ ...p.sharing, kins }); await p.write(SHARING_FILE, p.sharing); redraw();
   }));
-  q('[data-sync-make]')?.addEventListener('click', async () => { p.key = makeKey(); p.reveal = true; await p.write(KEY_FILE, { key: p.key }); redraw(); });
+  q('[data-sync-make]')?.addEventListener('click', async () => { p.key = makeKey(); p.reveal = true; await p.write(KEY_FILE, { key: p.key }); if (p.onKey) await p.onKey(p.key); redraw(); });
   q('[data-sync-use]')?.addEventListener('click', async () => {
     const k = normalizeKey(q('#syncIn').value);
     if (!k) return p.toast("That doesn't look like a sync key. It is 25 letters and numbers.");
-    p.key = k; p.reveal = false; await p.write(KEY_FILE, { key: k }); redraw();
+    p.key = k; p.reveal = false; await p.write(KEY_FILE, { key: k }); if (p.onKey) await p.onKey(k); redraw();
   });
   q('[data-sync-show]')?.addEventListener('click', () => { p.reveal = !p.reveal; redraw(); });
-  q('[data-sync-forget]')?.addEventListener('click', async () => { p.key = null; p.reveal = false; await p.write(KEY_FILE, {}); redraw(); });
+  q('[data-sync-forget]')?.addEventListener('click', async () => { p.key = null; p.reveal = false; await p.write(KEY_FILE, {}); if (p.onKey) await p.onKey(null); redraw(); });
   q('[data-sync-now]')?.addEventListener('click', async () => { p.toast('Syncing…'); await syncNow(p); redraw(); });
 }
 

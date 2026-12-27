@@ -19,16 +19,19 @@
   <details class="card" id="aliasBox">
     <summary><b>Aliases and people</b> <span class="muted">(Copy and Paste moves them between your Kin apps)</span></summary>
     <div class="stack" style="margin-top:8px">
+      <div id="txBox" class="stack">
       <div class="row"><button id="txCopy" class="primary">Copy everything</button><button id="txPaste">Paste</button></div>
       <div class="muted" id="txInfo2">On a computer, Ctrl+V anywhere on this screen also pastes.</div>
       <div id="pasteBox" class="hidden stack"><div class="muted" id="pasteHint"></div><textarea id="pasteTarget" rows="2" placeholder="Paste here"></textarea></div>
       <div class="muted" id="txInfo"></div>
-      <div id="syncHost" class="stack"></div>
+      </div>
+      <div class="muted hidden" id="txSyncNote">Sync is on, so aliases and people come in from your other apps by themselves. Press Sync now below to fetch the latest.</div>
       <div class="muted">Give the Kindroid name exactly as it is in Kindroid, and any other names your Kin might use for you, so she knows who is who.</div>
       <div id="aliasList" class="stack"></div>
       <div class="row"><button id="aliasAdd">+ Add alias</button></div>
     </div>
   </details>
+  <div id="syncHost" class="stack" style="margin-top:12px"></div>
 
   <div class="section-label">Ask</div>
   <div class="stack">
