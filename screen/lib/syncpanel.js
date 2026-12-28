@@ -26,7 +26,7 @@ export function drawPanel(p, host) {
   if (!host) return;
   const when = p.last?.at ? `Last synced ${new Date(p.last.at).toLocaleString()}${p.last.note ? `: ${p.last.note}` : ''}.` : 'Not synced yet.';
   host.innerHTML = sharingCard(p.sharing, p.kins(), { kinId: p.kinId ? p.kinId() : null, extras: p.extras || null })
-    + syncCard(p.key, { reveal: p.reveal, what: 'your characters (aliases), which of your Kins know each one, and the people you added in your Kins\' lives' })
+    + syncCard(p.key, { reveal: p.reveal, what: p.syncWhat || 'your characters (aliases), which of your Kins know each one, and the people you added in your Kins\' lives' })
     + (p.key ? `<div class="card"><p><button data-sync-now>Sync now</button></p><p class="small muted">${when} Apps also sync by themselves when they run. A person an incoming edit replaces is kept in sync/replaced.json, so nothing is lost silently.</p></div>` : '')
     + logCardHtml(null);
   fillLog(p.logger, host);

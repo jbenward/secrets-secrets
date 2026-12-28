@@ -1,5 +1,10 @@
 # Changelog
 
+
+## 0.8.2
+
+- People can carry two short labels, sent as plain text by Intimacy Tracker: who they are to the Kin (relation) and, only when its private-details box is ticked, how she feels. This app keeps them with the person when syncing and pasting so they are not lost; it does not show them yet.
+
 ## 0.8.0
 
 - Every app now looks and behaves the same at the top: the status pill is capped at 40 characters (longer text is cut with … and kept in the log), never pushes the Kin and alias pickers onto a second row on a wide screen, and on a narrow screen the pickers sit under the title and pill. Tapping the pill opens the server log at the bottom of Settings.

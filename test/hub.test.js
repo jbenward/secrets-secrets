@@ -41,3 +41,15 @@ test('replacedBy lists the people an incoming newer edit would replace, and not 
   assert.equal(r.length, 1);
   assert.equal(r[0].was.name, 'Dev');
 });
+
+test('feeling labels leave and enter only with the private-details box (never in Other Life)', () => {
+  const withFeel = { k1: { kinName: 'Ava', people: [{ name: 'Dev', rel: 'Parent', feel: 'Wary', updated_at: '2026-01-02T00:00:00Z', added_at: '2026-01-02T00:00:00Z' }] } };
+  const sent = (sharing) => buildPayload({ app: 'x', circles: withFeel, sharing }).circles.k1.people[0];
+  assert.equal(sent({ sync: 'on', kins: {} }).rel, 'Parent');
+  assert.equal(sent({ sync: 'on', kins: {} }).feel, '');
+  const withBox = sent({ sync: 'on', kins: {}, extras: true }).feel;
+  assert.equal(withBox, /other-life/.test(import.meta.url) ? '' : 'Wary'); // box on: the feeling goes (Other Life has no box: never)
+  const inbox = buildInbox({ items: [{ id: 'intimacy-tracker', value: { format: 'kin-apps-transfer', version: 1, at: 'x', circles: withFeel } }], sharing: { sync: 'on', kins: {} } });
+  assert.equal(inbox.items[0].circles.k1.people[0].feel, '');
+  assert.equal(inbox.items[0].circles.k1.people[0].rel, 'Parent');
+});
