@@ -1,7 +1,7 @@
 {
   "kin": 1,
   "name": "Secrets, Secrets",
-  "purpose": "Ask your Kin private questions it answers without remembering, keep them, and bring chosen secrets, worries and hidden events into its mind. Optional sync via kin-sync.kinapps-sync.workers.dev.",
+  "purpose": "Ask your Kin private questions it answers without remembering, keep them, and bring secrets into its mind. Optional sync via kin-sync.kinapps-sync.workers.dev (hidden storylines only if ticked).",
   "triggers": [
     {
       "on": "schedule",
@@ -206,7 +206,7 @@
     },
     {
       "name": "sync_now",
-      "description": "Shares aliases and people with your other Kin apps through the sync server and fetches theirs. Does nothing until a sync key is set.",
+      "description": "Shares aliases and people with your other Kin apps through the sync server and fetches theirs; with the private-details box ticked it also carries hidden storylines and your replies. Does nothing until a sync key is set.",
       "input": {
         "type": "object",
         "properties": {},

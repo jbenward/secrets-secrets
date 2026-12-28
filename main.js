@@ -33,7 +33,7 @@ async function flushReplies(kinId, rel) {
     let delivered = false;
     try { await putJSON(replyPath(kinId), { actions }); delivered = true; } catch { /* a copy from the App Library has no shared folder */ }
     // Through the sync server: the next sync sends this file, and Relationships reads it.
-    try { if (keyFrom(await getJSON('sync/key.json', null))) { await putJSON(syncReplyPath(kinId), { actions }); delivered = true; } } catch { /* keep them queued */ }
+    try { if (keyFrom(await getJSON('sync/key.json', null)) && normalizeSharing(await getJSON('sharing.json', null)).extras) { await putJSON(syncReplyPath(kinId), { actions }); delivered = true; } } catch { /* keep them queued */ }
     if (!delivered) return false;
     rel.pending = [];
     return true;
@@ -154,13 +154,18 @@ async function syncHub() {
     await putAsync(key, APP, first, KIND, APP, buildPayload({ app: APP, aliases, circles, sharing }));
     const items = await listAsync(key, APP, first, KIND);
     await putJSON('sync/inbox.json', buildInbox({ app: APP, items, sharing }));
+    if (!sharing.extras && (await getJSON('sync/rel-live.json', null))?.live) {
+      // The box was unticked: overwrite the replies already on the server with empty ones.
+      for (const k of list) await putAsync(key, APP, k.id, 'rel-reply', safeId(k.id), { actions: [] });
+      await putJSON('sync/rel-live.json', { live: false });
+    }
     for (const k of list) {
-      if (!syncOn(sharing, k.id)) continue;
+      if (!sharing.extras || !syncOn(sharing, k.id)) continue; // hidden storylines only with "Also sync private story details"
       const sid = safeId(k.id);
       const got = (await listAsync(key, APP, k.id, 'rel-private')).find((x) => x.id === sid);
       if (got) await putJSON(syncRelPath(k.id), got.value);
       const rep = await getJSON(syncReplyPath(k.id), null);
-      if (rep) await putAsync(key, APP, k.id, 'rel-reply', sid, rep);
+      if (rep) { await putAsync(key, APP, k.id, 'rel-reply', sid, rep); await putJSON('sync/rel-live.json', { live: true }); }
     }
     await putJSON('sync/last.json', { at: new Date().toISOString(), note: items.some((i) => i.id !== APP) ? 'other apps found' : 'no other app has shared yet' });
     return 'Synced.';

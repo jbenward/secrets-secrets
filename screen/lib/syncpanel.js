@@ -24,13 +24,18 @@ export async function loadPanel(p) {
 export function drawPanel(p, host) {
   if (!host) return;
   const when = p.last?.at ? `Last synced ${new Date(p.last.at).toLocaleString()}${p.last.note ? `: ${p.last.note}` : ''}.` : 'Not synced yet.';
-  host.innerHTML = sharingCard(p.sharing, p.kins(), { kinId: p.kinId ? p.kinId() : null })
-    + syncCard(p.key, { reveal: p.reveal, what: 'your characters (aliases) and the people in your Kins\' lives' })
+  host.innerHTML = sharingCard(p.sharing, p.kins(), { kinId: p.kinId ? p.kinId() : null, extras: p.extras || null })
+    + syncCard(p.key, { reveal: p.reveal, what: 'your characters (aliases) and the people you added in your Kins\' lives' })
     + (p.key ? `<div class="card"><p><button data-sync-now>Sync now</button></p><p class="small muted">${when} Apps also sync by themselves when they run. A person an incoming edit replaces is kept in sync/replaced.json, so nothing is lost silently.</p></div>` : '');
   const q = (s) => host.querySelector(s);
   const redraw = () => drawPanel(p, host);
   if (p.onChange) p.onChange(!!p.key); // the app hides its copy-and-paste boxes while sync is on
   q('#shareAll')?.addEventListener('change', async (e) => { p.sharing = normalizeSharing({ ...p.sharing, sync: e.target.value }); await p.write(SHARING_FILE, p.sharing); redraw(); });
+  q('#shareExtras')?.addEventListener('change', async (e) => {
+    p.sharing = normalizeSharing({ ...p.sharing, extras: e.target.checked }); await p.write(SHARING_FILE, p.sharing);
+    if (p.key && p.runAction) { try { await p.runAction('sync_now'); } catch { /* the next nightly sync does it */ } } // replaces what the server holds right away
+    redraw();
+  });
   host.querySelectorAll('[data-sharekin]').forEach((s) => s.addEventListener('change', async () => {
     const kins = { ...p.sharing.kins }; if (s.value) kins[s.dataset.sharekin] = s.value; else delete kins[s.dataset.sharekin];
     p.sharing = normalizeSharing({ ...p.sharing, kins }); await p.write(SHARING_FILE, p.sharing); redraw();
