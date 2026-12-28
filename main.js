@@ -25,6 +25,7 @@ const cleanRel = (i) => ({
   id: String(i.id).slice(0, 80), title: String(i.title || '').slice(0, 80), category: String(i.category || '').slice(0, 20),
   stage: String(i.stage || '').slice(0, 60), people: (Array.isArray(i.people) ? i.people : []).map((n) => String(n).slice(0, 60)).slice(0, 6),
   text: String(i.text || '').slice(0, 900), since: String(i.since || '').slice(0, 40), sealed: i.sealed === true,
+  ended: String(i.ended || '').slice(0, 40), outcome: String(i.outcome || '').slice(0, 80),
 });
 
 // Writes the queued answers to the Relationships app, keeping earlier ones. Fails soft.
@@ -260,7 +261,7 @@ async function main() {
         const who = item.people.length ? ` It involves ${item.people.join(', ')}.` : '';
         const reply = await ask([
           'This is completely private. You will not remember being asked, and nothing you say here goes into your chat.',
-          `You have been keeping this from the person you chat with: "${item.text}"${who}`,
+          `${item.ended ? 'It is over now, but you never told the person you chat with' : 'You have been keeping this from the person you chat with'}: "${item.text}"${who}`,
           'Write what you would say if you finally confessed it to them, in your own voice, first person, 4 to 8 sentences, one paragraph.',
           'Do not mention this setup.',
         ].join(' '), kin.id);

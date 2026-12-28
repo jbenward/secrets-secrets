@@ -298,7 +298,7 @@ import * as CH from './lib/chrome.js';
         const r = el('div', 'row'); r.style.marginTop = '8px'; r.appendChild(look); card.appendChild(r);
       } else {
         const head = el('div', 'row'); head.appendChild(el('b', null, x.title || 'A secret'));
-        if (x.stage) head.appendChild(el('span', 'badge b-warn', x.stage));
+        if (x.ended) head.appendChild(el('span', 'badge b-warn', x.outcome || 'ended, never found out')); else if (x.stage) head.appendChild(el('span', 'badge b-warn', x.stage));
         card.appendChild(head);
         card.appendChild(el('div', 'muted', [x.category, x.people.length ? 'with ' + x.people.join(', ') : '', x.since ? 'since ' + x.since : ''].filter(Boolean).join(' · ')));
         card.appendChild(el('div', 'pre', x.text));
