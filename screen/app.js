@@ -3,6 +3,7 @@ import * as AT from './lib/aliastab.js';
 import * as T from './lib/transfer.js';
 import * as SP from './lib/syncpanel.js';
 import * as CH from './lib/chrome.js';
+import * as H from './lib/hiddenpeople.js';
 
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -288,8 +289,20 @@ import * as CH from './lib/chrome.js';
   let relArmed = '';
   function renderRel() {
     const rel = data.rel || { items: [], looked: {} };
-    const box = $('relBox'); box.classList.toggle('hidden', !rel.items.length);
+    const covered = rel.items.filter((x) => x.sealed && !(rel.looked || {})[x.id]).flatMap((x) => x.people || []);
+    const hid = hiddenState ? H.cardsToShow(hiddenState, covered) : [];
+    const box = $('relBox'); box.classList.toggle('hidden', !rel.items.length && !hid.length);
     const list = $('relList'); list.textContent = '';
+    hid.forEach((p) => {
+      const card = el('div', 'card');
+      if (p.revealed) { card.appendChild(el('div', null, H.revealedLine(p))); list.appendChild(card); return; }
+      card.appendChild(el('div', null, 'Someone she keeps private.'));
+      card.appendChild(el('div', 'muted', 'Look is open: she knows you looked. Snoop is sneaky, and she might notice.'));
+      const look = el('button', 'primary', 'Look'); look.addEventListener('click', () => hidDo(p.id, 'look'));
+      const snoop = el('button', null, 'Snoop'); snoop.addEventListener('click', () => hidDo(p.id, 'snoop'));
+      const r = el('div', 'row'); r.style.marginTop = '8px'; r.append(look, snoop); card.appendChild(r);
+      list.appendChild(card);
+    });
     rel.items.forEach((x) => {
       const card = el('div', 'card');
       if (x.sealed && !(rel.looked || {})[x.id]) {
@@ -310,6 +323,20 @@ import * as CH from './lib/chrome.js';
       list.appendChild(card);
     });
   }
+  // People she keeps private (from Intimacy Tracker, only with "Also sync private story details"). A Look or Snoop here counts in every app.
+  let hiddenState = null;
+  async function loadHidden() {
+    try { hiddenState = ((await Kin.readJSON(H.HIDDEN_FILE, null))?.kins || {})[kinId] || null; } catch { hiddenState = null; }
+    renderRel();
+  }
+  async function hidDo(id, mode) {
+    if (busy || !kinId) return;
+    setBusy(true); setStatus('Working…', 'busy');
+    const r = await Kin.action('reveal_hidden', { kin_id: kinId, id, mode });
+    setBusy(false);
+    await loadHidden(); setBusy(busy);
+    setStatus(r.ok ? (r.summary || 'Done.') : (r.summary || 'Could not do that. Is "Also sync private story details" ticked?'), r.ok ? 'good' : 'bad');
+  }
   // Runs the sync action (it reads the shared folder and passes back what was done). Fails soft.
   async function relDo(threadId, what) {
     if (busy || !kinId) return;
@@ -324,7 +351,7 @@ import * as CH from './lib/chrome.js';
   }
   function syncRel(force) {
     if (!kinId || busy || (!force && relDone.has(kinId))) return;
-    relDone.add(kinId); relDo('', '');
+    relDone.add(kinId); loadHidden(); relDo('', '');
   }
 
   function renderHistory() {
@@ -571,9 +598,9 @@ import * as CH from './lib/chrome.js';
   syncWhat: 'your characters (aliases), which of your Kins know each one, the people in your Kins\' lives, and who each person is to her (one label like Parent or Colleague)',
     extras: {
       label: 'Also sync private story details',
-      what: 'Takes in your Kins\' hidden storylines (affairs and other secrets) from the Relationships app through the sync server, and sends back what you do with them here (looked, confessed, taken back).',
+      what: 'Takes in your Kins\' hidden storylines (affairs and other secrets) from the Relationships app through the sync server, and sends back what you do with them here (looked, confessed, taken back). If you also tick the matching box in Intimacy Tracker, the people she keeps private come here too, still covered until you Look or Snoop.',
       benefit: 'Hidden storylines can surface as secrets here, and what you decide comes back to Relationships.',
-      risk: 'The one-word feelings Intimacy Tracker sends for your people (like Friend or Wary, never her sentences) pass through too. These details pass through the maker\'s server. They are scrambled with your key, but anyone who has your key could read them. Dates of encounters and log entries are never sent. Off, they stay on your device.',
+      risk: 'The one-word feelings Intimacy Tracker sends for your people (like Friend or Wary, never her sentences) pass through too. These details pass through the maker\'s server. They are scrambled with your key, but anyone who has your key could read them. Her private people are sent as names only, and only when the Intimacy Tracker box is ticked as well. Dates of encounters and log entries are never sent. Off, they stay on your device.',
     },
     onChange: (on) => { const b = $('txBox'), n = $('txSyncNote'); if (b) b.classList.toggle('hidden', !!on); if (n) n.classList.toggle('hidden', !on); },
     read: (f, fb) => Kin.readJSON(f, fb).catch(() => fb), write: (f, v) => Kin.writeJSON(f, v).catch(() => {}),

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0
+
+- The people your Kin keeps private (named in Intimacy Tracker) can now show here as "Someone she keeps private", with Look and Snoop. A Look or Snoop counts in all three apps: she is told once and the person is uncovered everywhere. Needs both **Also sync private story details** here and the matching box in Intimacy Tracker; both are off by default.
+- Someone who is also in a hidden storyline reads as that one secret, not two.
+- The wording of **Also sync private story details** now says her private people are included.
+
 
 
 ## 0.9.0

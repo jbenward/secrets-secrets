@@ -178,6 +178,22 @@
       ]
     },
     {
+      "name": "reveal_hidden",
+      "description": "Only used from the Secrets screen: look at or snoop on a person the Kin keeps private (from Intimacy Tracker). A look is open; a snoop may be noticed. Tells her when she should know.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kin_id": {"type": "string"},
+          "id": {"type": "string"},
+          "mode": {"type": "string"}
+        },
+        "required": ["kin_id", "id", "mode"]
+      },
+      "by": [
+        "user"
+      ]
+    },
+    {
       "name": "relationships_sync",
       "description": "Only used from the Secrets screen: checks the Relationships app for secrets the Kin is keeping and passes back what the user did with them.",
       "input": {
