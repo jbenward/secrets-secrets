@@ -4,7 +4,7 @@
   --bg: #f7f6f3; --card: #ffffff; --ink: #1d1c1a; --muted: #6b6862; --line: #e2dfd8; --tint: #f1efeb;
   --accent: #7a4cd9; --accent-soft: #efe8fc; --warn: #b4541c; --warn-soft: #fbeee3; --good: #2f7d4f; --good-soft: #e3f3e8;
   --bad: #c2412d; --bad-soft: #fbe9e6; --hid: #d9663a; --hid-soft: #fbe8df; --off: #b9b5ad;
-  --radius: 10px; --maxw: 1100px;
+  --radius: 10px; --maxw: 1280px;
   /* older names some apps still use */
   --panel: var(--card); --text: var(--ink);
   color-scheme: light dark;
@@ -18,20 +18,26 @@
 }
 
 /* ---- Header ---- */
+[hidden] { display: none !important; } /* a pane with its own display (grid, flex) must still hide */
 .top { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); }
 .hdr { max-width: var(--maxw); margin: 0 auto; padding: 8px 12px 0; }
-.hdr-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 16px; }
-.hdr-id { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
-.hdr h1 { font-size: 18px; margin: 0; white-space: nowrap; }
-.picks { display: grid; gap: 4px; flex: 1 1 240px; max-width: 420px; }
+/* Narrow: title and status pill on the first row, the Kin and alias pickers on the row below. */
+.hdr-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 16px; }
+.hdr-id { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 100%; }
+.hdr h1 { font-size: 18px; margin: 0; white-space: nowrap; flex: none; }
+.picks { display: grid; gap: 4px; flex: 1 1 100%; min-width: 0; }
 .pick { display: grid; grid-template-columns: 78px 1fr; align-items: center; gap: 8px; margin: 0; }
 .pick > span { font-size: 12px; font-weight: 700; color: var(--muted); text-align: right; white-space: nowrap; }
 .pick select { width: 100%; min-width: 0; }
+/* Wide: one row. The pill takes what is left and never pushes the pickers down, however long its text. */
 @media (min-width: 820px) {
-  .picks { grid-auto-flow: column; grid-auto-columns: 1fr; max-width: 640px; gap: 12px; flex: 0 1 640px; }
+  .hdr-top { flex-wrap: nowrap; justify-content: space-between; }
+  .hdr-id { flex: 1 1 0; }
+  .picks { grid-auto-flow: column; grid-auto-columns: 1fr; gap: 12px; flex: 0 0 min(560px, 52%); }
   .pick { grid-template-columns: auto 1fr; }
 }
-.statpill { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--tint); border-radius: 999px; padding: 3px 12px 3px 9px; font-size: 13px; font-weight: 600; max-width: 100%; }
+.statpill { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--tint); border-radius: 999px; padding: 3px 12px 3px 9px; font-size: 13px; font-weight: 600; min-width: 0; max-width: 100%; cursor: pointer; }
+.statpill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .statpill i { width: 11px; height: 11px; border-radius: 50%; background: var(--off); flex: none; }
 .statpill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .statpill.ok { background: var(--good-soft); border-color: var(--good); color: var(--good); } .statpill.ok i { background: var(--good); }
@@ -41,7 +47,7 @@
 .statpill.off { color: var(--muted); }
 @keyframes kpulse { from { opacity: .3; } to { opacity: 1; } }
 .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin-top: 4px; }
-.tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 12px 8px; color: var(--muted); white-space: nowrap; cursor: pointer; font-size: 15px; }
+.tabs button { background: none; border: 0; border-radius: 0; box-shadow: none; border-bottom: 3px solid transparent; padding: 10px 12px 8px; color: var(--muted); white-space: nowrap; cursor: pointer; font-size: 15px; }
 .tabs button:hover { color: var(--ink); }
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 700; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -79,3 +85,14 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 12px; }
 .aliastab input[type=checkbox]{width:20px;height:20px}
 .aliastab .atform label{display:block;margin:6px 0}
 .aliastab .atform input[type=text]{display:block;width:100%;box-sizing:border-box}
+
+/* ---- Server log (screen/lib/synclog.js) ---- */
+.logbox { height: calc(10 * 1.55em + 12px); overflow: auto; background: var(--tint); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.logline { white-space: nowrap; }
+.logline .logt { color: var(--muted); margin-right: 8px; }
+.logbox .none { color: var(--muted); }
+.card.flash { outline: 2px solid var(--accent); }
+
+/* Buttons in the sync cards and the log look the same in every app, whatever the app's own button styles are. */
+#syncHost button, #peopleSyncHost button, #logCard button { font: inherit; font-size: 14px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+#syncHost button:hover, #peopleSyncHost button:hover, #logCard button:hover { border-color: var(--accent); }

@@ -24,25 +24,31 @@ function open(blob) {
 }
 const safe = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
 
-if (req.op === 'put') {
-  const r = await fetch(`${req.base}/v1/${box}/${safe(req.kind + '.' + req.id)}`, {
-    method: 'PUT',
-    headers: { ...headers, 'content-type': 'application/json' },
-    body: JSON.stringify({ kind: req.kind, blob: seal(req.value) }),
-  });
-  console.log(JSON.stringify({ ok: r.ok }));
-} else if (req.op === 'list') {
-  const r = await fetch(`${req.base}/v1/${box}?kind=${encodeURIComponent(req.kind)}`, { headers });
-  const j = await r.json();
-  const items = [];
-  let bad = 0;
-  for (const it of j.items || []) {
-    try {
-      items.push({ id: String(it.id).slice(String(req.kind).length + 1), created: it.created, value: open(it.blob) });
-    } catch { bad++; }
+// Each answer carries a short `log` line for the app's server log. It names the kind of item and the result, never what was in it.
+const KIND = String(req.kind || '').slice(0, 40);
+try {
+  if (req.op === 'put') {
+    const r = await fetch(`${req.base}/v1/${box}/${safe(req.kind + '.' + req.id)}`, {
+      method: 'PUT',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ kind: req.kind, blob: seal(req.value) }),
+    });
+    console.log(JSON.stringify({ ok: r.ok, log: r.ok ? `Sent ${KIND} (${r.status})` : `Server refused ${KIND} (${r.status})` }));
+  } else if (req.op === 'list') {
+    const r = await fetch(`${req.base}/v1/${box}?kind=${encodeURIComponent(req.kind)}`, { headers });
+    const j = await r.json();
+    const items = [];
+    let bad = 0;
+    for (const it of j.items || []) {
+      try {
+        items.push({ id: String(it.id).slice(String(req.kind).length + 1), created: it.created, value: open(it.blob) });
+      } catch { bad++; }
+    }
+    if (bad) await fetch(`${req.base}/v1/report`, { method: 'POST', headers }).catch(() => {}); // counts a failure, nothing more
+    console.log(JSON.stringify({ items, log: `Fetched ${items.length} ${KIND} item${items.length === 1 ? '' : 's'}${bad ? `, ${bad} could not be read (wrong key?)` : ''} (${r.status})` }));
+  } else {
+    console.log(JSON.stringify({ ok: false, log: 'Unknown request' }));
   }
-  if (bad) await fetch(`${req.base}/v1/report`, { method: 'POST', headers }).catch(() => {}); // counts a failure, nothing more
-  console.log(JSON.stringify({ items }));
-} else {
-  console.log(JSON.stringify({ ok: false }));
+} catch (err) {
+  console.log(JSON.stringify({ ok: false, items: [], log: `Could not reach the server: ${String(err?.cause?.code || err?.message || err).slice(0, 80)}` }));
 }
