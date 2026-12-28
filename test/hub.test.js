@@ -13,7 +13,7 @@ test('sharing: all Kins on, one Kin off; all Kins off, one Kin on', () => {
   assert.equal(syncOn({ sync: 'off', kins: { k2: 'on' } }, 'k2'), true);
   assert.equal(syncOn({ sync: 'off', kins: { k2: 'on' } }, 'k1'), false);
   assert.equal(syncOn(null, 'k1'), true);
-  assert.deepEqual(normalizeSharing({ sync: 'x', kins: { a: 'maybe', b: 'off' } }), { sync: 'on', kins: { b: 'off' } });
+  assert.deepEqual(normalizeSharing({ sync: 'x', kins: { a: 'maybe', b: 'off' } }), { sync: 'on', kins: { b: 'off' }, extras: false });
 });
 
 test('payload leaves out Kins that do not share, and aliases when all-Kins is off', () => {

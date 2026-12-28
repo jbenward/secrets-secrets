@@ -130,8 +130,8 @@ export function lineTime(line) {
 }
 
 // ---------- ending ----------
-export async function end(message) {
-  await run(['end', String(message).slice(0, 4000)]);
+export async function end(message, { next } = {}) {
+  await run(next ? ['end', '--next', next, String(message).slice(0, 4000)] : ['end', String(message).slice(0, 4000)]);
   process.exit(0);
 }
 

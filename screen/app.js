@@ -569,6 +569,12 @@ import * as CH from './lib/chrome.js';
 
   // Sync between apps (the sync server): the card, the sharing boxes, and applying what other apps sent.
   const panel = SP.makePanel({
+    extras: {
+      label: 'Also sync private story details',
+      what: 'Takes in your Kins\' hidden storylines (affairs and other secrets) from the Relationships app through the sync server, and sends back what you do with them here (looked, confessed, taken back).',
+      benefit: 'Hidden storylines can surface as secrets here, and what you decide comes back to Relationships.',
+      risk: 'These details pass through the maker\'s server. They are scrambled with your key, but anyone who has your key could read them. Dates of encounters and log entries are never sent. Off, they stay on your device.',
+    },
     onChange: (on) => { const b = $('txBox'), n = $('txSyncNote'); if (b) b.classList.toggle('hidden', !!on); if (n) n.classList.toggle('hidden', !on); },
     read: (f, fb) => Kin.readJSON(f, fb).catch(() => fb), write: (f, v) => Kin.writeJSON(f, v).catch(() => {}),
     kins: () => kinsList, kinId: () => kinId, toast: (t) => txStatus(t, 'good'),

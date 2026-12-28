@@ -33,7 +33,7 @@ async function flushReplies(kinId, rel) {
     let delivered = false;
     try { await putJSON(replyPath(kinId), { actions }); delivered = true; } catch { /* a copy from the App Library has no shared folder */ }
     // Through the sync server: the next sync sends this file, and Relationships reads it.
-    try { if (keyFrom(await getJSON('sync/key.json', null))) { await putJSON(syncReplyPath(kinId), { actions }); delivered = true; } } catch { /* keep them queued */ }
+    try { if (keyFrom(await getJSON('sync/key.json', null)) && normalizeSharing(await getJSON('sharing.json', null)).extras) { await putJSON(syncReplyPath(kinId), { actions }); delivered = true; } } catch { /* keep them queued */ }
     if (!delivered) return false;
     rel.pending = [];
     return true;
@@ -120,15 +120,21 @@ const STATUS_FOR = {
   known: 'revealed', discover: 'discovered', tease: 'teased', plant: 'planted',
 };
 
+const REFRESH_AGAIN_MS = Number(process.env.SECRETS_REFRESH_DAYS ?? 3) * 86400000; // told again this recently: skip
 async function refreshAll() {
+  const started = Date.now();
   const list = await kins();
   let n = 0;
+  let left = 0;
   for (const k of list) {
+    // About 30 Kins can take longer than one run: stop before the limit; a wake a couple of minutes later carries on.
+    if (Date.now() - started > 25 * 60000) { left += 1; continue; }
     const path = fileFor(k.id);
     const data = await getJSON(path, { items: [] });
     let changed = false;
     for (const it of data.items || []) {
       if (!it.pinned || !it.told || !it.told.mode || it.told.mode === 'retire') continue;
+      if (it.told.refreshed_at && Date.now() - Date.parse(it.told.refreshed_at) < REFRESH_AGAIN_MS) continue;
       try {
         const parts = await sendTells(it, { mode: it.told.mode, target: it.told.target, text: it.told.text, ttl: WEEK, kinId: k.id });
         it.told.parts = parts; it.told.refreshed_at = new Date().toISOString(); changed = true; n++;
@@ -136,7 +142,7 @@ async function refreshAll() {
     }
     if (changed) await putJSON(path, data);
   }
-  return end(`Weekly refresh: ${n} pinned item${n === 1 ? '' : 's'} told again.`);
+  return end(`Weekly refresh: ${n} pinned item${n === 1 ? '' : 's'} told again.${left ? ` ${left} Kin${left === 1 ? '' : 's'} left, carrying on in a couple of minutes.` : ''}`, left ? { next: new Date(Date.now() + 2 * 60000).toISOString() } : {});
 }
 
 // Shares this app's aliases and people through the sync server and takes in the other apps' (the screen applies them).
@@ -154,13 +160,18 @@ async function syncHub() {
     await putAsync(key, APP, first, KIND, APP, buildPayload({ app: APP, aliases, circles, sharing }));
     const items = await listAsync(key, APP, first, KIND);
     await putJSON('sync/inbox.json', buildInbox({ app: APP, items, sharing }));
+    if (!sharing.extras && (await getJSON('sync/rel-live.json', null))?.live) {
+      // The box was unticked: overwrite the replies already on the server with empty ones.
+      for (const k of list) await putAsync(key, APP, k.id, 'rel-reply', safeId(k.id), { actions: [] });
+      await putJSON('sync/rel-live.json', { live: false });
+    }
     for (const k of list) {
-      if (!syncOn(sharing, k.id)) continue;
+      if (!sharing.extras || !syncOn(sharing, k.id)) continue; // hidden storylines only with "Also sync private story details"
       const sid = safeId(k.id);
       const got = (await listAsync(key, APP, k.id, 'rel-private')).find((x) => x.id === sid);
       if (got) await putJSON(syncRelPath(k.id), got.value);
       const rep = await getJSON(syncReplyPath(k.id), null);
-      if (rep) await putAsync(key, APP, k.id, 'rel-reply', sid, rep);
+      if (rep) { await putAsync(key, APP, k.id, 'rel-reply', sid, rep); await putJSON('sync/rel-live.json', { live: true }); }
     }
     await putJSON('sync/last.json', { at: new Date().toISOString(), note: items.some((i) => i.id !== APP) ? 'other apps found' : 'no other app has shared yet' });
     return 'Synced.';
@@ -171,6 +182,7 @@ async function main() {
   const input = await readInput();
   process.env.KIN_SYNC_SRC = input.trigger === 'action' ? 'user' : 'auto';
   if (input.trigger === 'schedule') { await syncHub(); return refreshAll(); }
+  if (input.trigger === 'wake') return refreshAll();
   if (input.trigger !== 'action') return end('Nothing to do: this app works from its screen.');
   if (input.action === 'sync_now') return end(await syncHub());
   const a = input.input || {};

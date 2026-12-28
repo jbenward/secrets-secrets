@@ -16,5 +16,5 @@ export function syncCard(key, { reveal = false, what = 'what your apps share' } 
        <p class="small muted">Already made one in another app? Paste it here:</p>
        <p><input id="syncIn" placeholder="ABCDE-FGHJK-MNPQR-STVWX-YZ234" autocomplete="off" size="34"> <button data-sync-use>Use this key</button></p>`;
   return `<div class="card"><h2>Sync between apps</h2>${body}
-    <p class="small muted">What goes over is scrambled with your key before it leaves, so the server (${esc(SYNC_HOST)}) can't read it. It keeps items for 7 days. It only counts, anonymously, how many people and Kins use these apps, how often, which app version, and whether a sync failed. Nothing else is collected.</p></div>`;
+    <p class="small muted">What goes over is scrambled with your key before it leaves, so the server (${esc(SYNC_HOST)}) can't read it. It keeps items for 7 days. While sync is on, apps also sync by themselves (nightly and when opened), and the server can see which app, which Kin id and which version is talking. It only counts, anonymously, how many people and Kins use these apps, how often, which app version, and whether a sync failed. Nothing else is collected.</p></div>`;
 }
