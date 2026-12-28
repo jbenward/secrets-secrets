@@ -6,6 +6,7 @@ import { buildTells, tellKey, MODES } from './src/tells.js';
 import { putAsync, listAsync, keyFrom, setSyncLogger } from './src/sync.js';
 import { buildPayload, buildInbox, KIND } from './src/hub.js';
 import { normalizeSharing, syncOn } from './screen/lib/sharing.js';
+import { syncHidden, revealHidden } from './src/hidden.js';
 
 import { addLine, LOG_FILE } from './screen/lib/synclog.js';
 // Every call to the sync server leaves one line in sync/log.json (the screen shows it under Settings). Never more than 50 lines.
@@ -171,6 +172,7 @@ async function syncHub() {
       for (const k of list) await putAsync(key, APP, k.id, 'rel-reply', safeId(k.id), { actions: [] });
       await putJSON('sync/rel-live.json', { live: false });
     }
+    try { await syncHidden(key, list, sharing.extras); } catch { /* the rest of the sync goes on */ }
     // One list answers for every Kin on the key, so ask once, not once per Kin.
     const relAll = sharing.extras ? await listAsync(key, APP, first, 'rel-private') : [];
     for (const k of list) {
@@ -193,6 +195,14 @@ async function main() {
   if (input.trigger === 'wake') return refreshAll();
   if (input.trigger !== 'action') return end('Nothing to do: this app works from its screen.');
   if (input.action === 'sync_now') return end(await syncHub());
+  if (input.action === 'reveal_hidden') {
+    const b = input.input || {};
+    const kinId = b.kin_id || input.kin;
+    const sharing = normalizeSharing(await getJSON('sharing.json', null));
+    if (!kinId || !b.id) return fail('No person given.');
+    if (!sharing.extras) return fail('Hidden people are off: tick "Also sync private story details" in Settings.');
+    return end(await revealHidden(keyFrom(await getJSON('sync/key.json', null)), kinId, String(b.id), b.mode === 'look' ? 'look' : 'snoop'));
+  }
   const a = input.input || {};
   const kin = await resolveKin({ kin_id: a.kin_id, kin: input.kin });
   const path = fileFor(kin.id);
