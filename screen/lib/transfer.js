@@ -52,7 +52,10 @@ export function mergeCircles(base, incoming) {
     for (const p of c.people) {
       const i = cur.people.findIndex((x) => norm(x.name) === norm(p.name));
       if (i < 0) { cur.people.push(p); added++; } else if (Date.parse(p.updated_at) > Date.parse(cur.people[i].updated_at)) {
-        cur.people[i] = { ...p, id: cur.people[i].id || p.id }; updated++;
+        cur.people[i] = { ...p, id: cur.people[i].id || p.id, rel: p.rel || cur.people[i].rel, feel: p.feel || cur.people[i].feel }; updated++;
+      } else if ((p.rel && p.rel !== cur.people[i].rel) || (p.feel && p.feel !== cur.people[i].feel)) {
+        // A label (who they are to the Kin, how she feels) arriving on a person we already hold: the sender's label is the truth, nothing else changes.
+        cur.people[i] = { ...cur.people[i], rel: p.rel || cur.people[i].rel, feel: p.feel || cur.people[i].feel }; updated++;
       }
     }
   }
@@ -69,6 +72,9 @@ export function normalizeSecret(x) {
     at: x.at || EPOCH,
   };
 }
+
+/** The short label shown beside a person's name: who they are to the Kin and, if shared, how she feels. Empty if none. */
+export const personTag = (p) => [p?.rel, p?.feel].filter(Boolean).join(' · ');
 
 export function peopleNames(circles, kinId) {
   return (circles?.[kinId]?.people || []).map((p) => p.name);
