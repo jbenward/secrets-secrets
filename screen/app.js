@@ -129,9 +129,9 @@ import * as CH from './lib/chrome.js';
 
   function renderPeopleHints() {
     const dl = $('peopleList'); dl.textContent = '';
-    T.peopleNames(circles, kinId).forEach((n) => { const o = document.createElement('option'); o.value = n; dl.appendChild(o); });
+    (circles[kinId]?.people || []).forEach((p) => { const o = document.createElement('option'); o.value = p.name; if (T.personTag(p)) o.label = `${p.name} (${T.personTag(p)})`; dl.appendChild(o); });
     const total = Object.values(circles).reduce((n, c) => n + c.people.length, 0);
-    $('txInfo').textContent = total ? `Holding ${total} people. For this Kin: ${T.peopleNames(circles, kinId).join(', ') || 'none'}. They appear as suggestions in the Who boxes.` : 'No people yet. Copy from The Other Life of a Kin and paste here, and its people appear as suggestions in the Who boxes.';
+    $('txInfo').textContent = total ? `Holding ${total} people. For this Kin: ${(circles[kinId]?.people || []).map((p) => (T.personTag(p) ? `${p.name} (${T.personTag(p)})` : p.name)).join(', ') || 'none'}. They appear as suggestions in the Who boxes.` : 'No people yet. Copy from The Other Life of a Kin and paste here, and its people appear as suggestions in the Who boxes.';
   }
   function txStatus(text, kind) { setStatus(text, kind); $('txInfo2').textContent = text; }
   async function txCopy() {

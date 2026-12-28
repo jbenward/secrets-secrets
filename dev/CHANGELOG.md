@@ -1,6 +1,12 @@
 # Changelog
 
 
+
+## 0.8.3
+
+- Labels show next to people in the Who suggestions and in the people list under Settings.
+- A label (relation, and feeling when shared) arriving on a person you already have is taken; nothing else about them changes.
+
 ## 0.8.2
 
 - People can carry two short labels, sent as plain text by Intimacy Tracker: who they are to the Kin (relation) and, only when its private-details box is ticked, how she feels. This app keeps them with the person when syncing and pasting so they are not lost; it does not show them yet.
