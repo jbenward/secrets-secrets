@@ -170,10 +170,12 @@ async function syncHub() {
       for (const k of list) await putAsync(key, APP, k.id, 'rel-reply', safeId(k.id), { actions: [] });
       await putJSON('sync/rel-live.json', { live: false });
     }
+    // One list answers for every Kin on the key, so ask once, not once per Kin.
+    const relAll = sharing.extras ? await listAsync(key, APP, first, 'rel-private') : [];
     for (const k of list) {
       if (!sharing.extras || !syncOn(sharing, k.id)) continue; // hidden storylines only with "Also sync private story details"
       const sid = safeId(k.id);
-      const got = (await listAsync(key, APP, k.id, 'rel-private')).find((x) => x.id === sid);
+      const got = relAll.find((x) => x.id === sid);
       if (got) await putJSON(syncRelPath(k.id), got.value);
       const rep = await getJSON(syncReplyPath(k.id), null);
       if (rep) { await putAsync(key, APP, k.id, 'rel-reply', sid, rep); await putJSON('sync/rel-live.json', { live: true }); }
