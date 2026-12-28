@@ -7,6 +7,7 @@ import { putAsync, listAsync, keyFrom, setSyncLogger } from './src/sync.js';
 import { buildPayload, buildInbox, KIND } from './src/hub.js';
 import { normalizeSharing, syncOn } from './screen/lib/sharing.js';
 import { syncHidden, revealHidden } from './src/hidden.js';
+import { buildClueSeeds, CLUE_SETTINGS_FILE } from './src/clues.js';
 
 import { addLine, LOG_FILE } from './screen/lib/synclog.js';
 // Every call to the sync server leaves one line in sync/log.json (the screen shows it under Settings). Never more than 50 lines.
@@ -155,6 +156,21 @@ async function refreshAll() {
 // Shares this app's aliases and people through the sync server and takes in the other apps' (the screen applies them).
 // Also carries the private Relationships hand-off, which only this app reads. Never throws.
 const APP = 'secrets-secrets';
+// Opt-in (needs the private-details box and its own box): the first words of secrets you typed yourself, for Random Events'
+// clue suggestions. Switching it off sends one empty list per Kin so nothing stays on the server.
+async function syncClues(key, list, sharing) {
+  const on = sharing.extras === true && (await getJSON(CLUE_SETTINGS_FILE, null))?.clues === true;
+  const live = (await getJSON('sync/clues-live.json', null))?.live === true;
+  if (!on && !live) return;
+  for (const k of list) {
+    const sid = safeId(k.id);
+    const seeds = on && syncOn(sharing, k.id) ? buildClueSeeds(k.id, await getJSON(fileFor(k.id), { items: [] })) : { v: 1, kinId: k.id, updatedAt: new Date().toISOString(), seeds: [] };
+    try { await putJSON(`shared/clue-seeds/${sid}.secrets.json`, seeds); } catch { /* a Library copy has no shared folder */ }
+    await putAsync(key, APP, k.id, 'clue-seeds', `secrets-${sid}`, seeds);
+  }
+  await putJSON('sync/clues-live.json', { live: on });
+}
+
 async function syncHub() {
   try {
     const key = keyFrom(await getJSON('sync/key.json', null));
@@ -173,6 +189,7 @@ async function syncHub() {
       await putJSON('sync/rel-live.json', { live: false });
     }
     try { await syncHidden(key, list, sharing.extras); } catch { /* the rest of the sync goes on */ }
+    try { await syncClues(key, list, sharing); } catch { /* the rest of the sync goes on */ }
     // One list answers for every Kin on the key, so ask once, not once per Kin.
     const relAll = sharing.extras ? await listAsync(key, APP, first, 'rel-private') : [];
     for (const k of list) {
