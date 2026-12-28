@@ -17,6 +17,8 @@ export function normalizePerson(p) {
     id: str(p.id || '', 60),
     name: str(p.name, 60).trim(),
     relation: str(p.relation, 120),
+    rel: str(p.rel, 40), // who they are to the Kin, a label from Intimacy Tracker's Relations list (sent as plain text)
+    feel: str(p.feel, 40), // how the Kin feels about them (Intimacy Tracker's Feels list); only travels when "private story details" is ticked
     blurb: str(p.blurb, 500),
     canon: str(p.canon, 500),
     issue: str(p.issue, 500),
