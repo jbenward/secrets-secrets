@@ -2,6 +2,10 @@
 
 
 
+## 0.9.0
+
+- Secrets she kept that have ended without being found out (for example an affair that lasted 3 months) now show in "Something she's keeping" with how long it lasted, and she can still confess it. They come from Relationships 0.8.0 or later.
+
 ## 0.8.3
 
 - Labels show next to people in the Who suggestions and in the people list under Settings.
