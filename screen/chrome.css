@@ -64,3 +64,18 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 12px; }
 .howto .suite div { background: var(--tint); border-radius: 8px; padding: 8px 10px; font-size: 14px; }
 .howto .suite b { display: block; }
 .howto .suite .me { outline: 2px solid var(--accent); }
+
+/* ---- Aliases tab (screen/lib/aliastab.js) ---- */
+.aliastab .atgrid{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:10px;margin:8px 0}
+.aliastab table{border-collapse:separate;border-spacing:0;font-size:13px}
+.aliastab th,.aliastab td{padding:4px;text-align:center;border-bottom:1px solid var(--line)}
+.aliastab thead th{position:sticky;top:0;background:var(--card);z-index:2;height:92px;vertical-align:bottom}
+.aliastab .kcol span{display:inline-block;writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;max-height:84px;overflow:hidden;text-overflow:ellipsis}
+.aliastab th.who{position:sticky;left:0;background:var(--card);z-index:3;text-align:left;min-width:150px;max-width:190px;padding:6px 8px}
+.aliastab thead th.who{z-index:4}
+.aliastab .cur{background:var(--accent-soft)}
+.aliastab .arow{display:flex;gap:4px;margin-top:4px}
+.aliastab .arow .btn{padding:2px 8px;font-size:12px}
+.aliastab input[type=checkbox]{width:20px;height:20px}
+.aliastab .atform label{display:block;margin:6px 0}
+.aliastab .atform input[type=text]{display:block;width:100%;box-sizing:border-box}
