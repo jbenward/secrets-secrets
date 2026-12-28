@@ -17,10 +17,17 @@ export const sortAliases = (list) => [...(Array.isArray(list) ? list : [])].filt
   .sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base' }));
 
 /** Builds the header into `host` (a <header class="top">). Returns controls the app calls as things change. */
-export function mountChrome({ host, title, tabs, tab, onTab, onKin, onAlias }) {
+/** The pill shows at most this many characters; longer text is cut with … and goes to the log instead. */
+export const PILL_MAX = 40;
+export function shortStatus(text, max = PILL_MAX) {
+  const t = String(text ?? '').replace(/\s+/g, ' ').trim();
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+}
+
+export function mountChrome({ host, title, tabs, tab, onTab, onKin, onAlias, onLog }) {
   host.innerHTML = `<div class="hdr">
     <div class="hdr-top">
-      <div class="hdr-id"><h1>${esc(title)}</h1><span class="statpill off" id="chromeStatus" role="status"><i></i><span>Starting…</span></span></div>
+      <div class="hdr-id"><h1>${esc(title)}</h1><span class="statpill off" id="chromeStatus" role="button" tabindex="0" aria-live="polite" title="Open the log"><i></i><span>Starting…</span></span></div>
       <div class="picks">
         <label class="pick" id="kinPickWrap"><span>Working Kin:</span><select id="kinPick" aria-label="Working Kin"></select></label>
         <label class="pick" id="aliasPickWrap"><span>My alias:</span><select id="aliasPick" aria-label="My alias"></select></label>
@@ -36,6 +43,21 @@ export function mountChrome({ host, title, tabs, tab, onTab, onKin, onAlias }) {
     setTab(b.dataset.tab);
     if (onTab) onTab(b.dataset.tab);
   });
+  // Clicking the pill opens Settings and scrolls to the server log, where the details are.
+  const openLog = () => {
+    if (!tabs.some(([id]) => id === 'settings')) return;
+    setTab('settings');
+    if (onTab) onTab('settings');
+    let tries = 0;
+    const look = () => {
+      const card = document.getElementById('logCard');
+      if (card) { card.scrollIntoView({ block: 'center', behavior: 'smooth' }); card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 1600); } else if (++tries < 20) setTimeout(look, 150);
+    };
+    setTimeout(look, 60);
+  };
+  pill.addEventListener('click', openLog);
+  pill.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLog(); } });
+  let lastLogged = '';
   kinSel.addEventListener('change', () => onKin && onKin(kinSel.value));
   aliasSel.addEventListener('change', () => onAlias && onAlias(aliasSel.value));
   function setTab(id) { tabBtns.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === id))); }
@@ -62,8 +84,11 @@ export function mountChrome({ host, title, tabs, tab, onTab, onKin, onAlias }) {
     /** level: ok (green), busy (purple, pulsing), wait (amber), bad (red), off (grey). */
     setStatus(level, text) {
       pill.className = `statpill ${['ok', 'busy', 'wait', 'bad', 'off'].includes(level) ? level : 'off'}`;
-      pill.querySelector('span').textContent = String(text || '');
-      pill.title = String(text || '');
+      const full = String(text || '').replace(/\s+/g, ' ').trim(), short = shortStatus(full);
+      pill.querySelector('span').textContent = short;
+      pill.title = full === short ? 'Open the log' : `${full} (click for the log)`;
+      // Text too long for the pill is kept in the log so none of it is lost (busy text is brief, so it is skipped).
+      if (short !== full && level !== 'busy' && onLog && full !== lastLogged) { lastLogged = full; try { onLog(`Status: ${full}`); } catch { /* the log is not ready yet */ } }
     },
   };
 }
@@ -86,10 +111,10 @@ export function howToHtml({ app, name, basics, tips }) {
   const li = (a) => a.map((t) => `<li>${esc(t)}</li>`).join('');
   return `<div class="howto"><div class="cols"><div>
     <div class="card"><h2>How to use ${esc(name)}</h2><ol>${li(basics)}</ol>
-      <p class="small muted">At the top: <b>Working Kin</b> is who this app is working with right now. <b>My alias</b> is who you are chatting as. The coloured pill shows what is happening: green is fine, purple is working, amber is waiting for you, red needs attention.</p></div>
+      <p class="small muted">At the top: <b>Working Kin</b> is who this app is working with right now. <b>My alias</b> is who you are chatting as. The coloured pill shows what is happening: green is fine, purple is working, amber is waiting for you, red needs attention. Tap it to open the server log at the bottom of Settings, which has the details. Settings is also where sync lives in every app.</p></div>
     <div class="card"><h2>Getting the most out of ${esc(name)}</h2><ul>${li(tips)}</ul></div></div>
     <div class="card"><h2>These apps work together</h2>
-      <p>${esc(name)} is one of a set of Kin apps that share the same people, aliases and Kins. Add someone in one app and the others can know about them too. Turn on sync (one key, pasted into each app) and it happens by itself, or use Copy everything and Paste in the People area.</p>
+      <p>${esc(name)} is one of a set of Kin apps that share the same people, aliases and Kins. Add someone in one app and the others can know about them too. Turn on sync (one key, pasted into each app) and it happens by itself, or use Copy everything and Paste, found under Settings.</p>
       <div class="suite">${SUITE.map(([id, n, d]) => `<div class="${id === app ? 'me' : ''}"><b>${esc(n)}</b>${esc(d)}</div>`).join('')}</div>
       <p class="small muted">To move to another app, close this one and open it from Kindroid Apps (or from a Kin's chat). Apps cannot open each other. If you open an app from a Kin's chat or settings, it starts on that Kin.</p></div>
   </div></div>`;

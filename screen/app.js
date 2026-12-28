@@ -56,13 +56,14 @@ import * as CH from './lib/chrome.js';
   }
   const chrome = CH.mountChrome({
     host: $('chrome'), title: 'Secrets, Secrets', tab: 'secrets',
-    tabs: [['secrets', 'Secrets'], ['people', 'People & sync'], ['aliases', 'Aliases'], ['how', 'How to use']],
+    tabs: [['secrets', 'Secrets'], ['aliases', 'Aliases'], ['settings', 'Settings'], ['how', 'How to use']],
+    onLog: (t) => panel.logger.add(t),
     onKin: async (id) => { kinId = id; selected.clear(); $('drafts').classList.add('hidden'); await load(); },
     onAlias: async (id) => {
       aliasId = id; renderHistory();
       if (canSave) { data.alias_id = aliasId; try { await Kin.writeJSON(path(), data); } catch {} }
     },
-    onTab: (t) => { CH.showPane(t); if (t === 'people') drawSync(); if (t === 'aliases') renderAliasList(); },
+    onTab: (t) => { CH.showPane(t); if (t === 'settings') drawSync(); if (t === 'aliases') renderAliasList(); },
   });
   $('howHost').innerHTML = CH.howToHtml({ app: 'secrets-secrets', name: 'Secrets, Secrets',
     basics: [
@@ -75,7 +76,7 @@ import * as CH from './lib/chrome.js';
     tips: [
       'Try Let it surface by itself with Keep fresh weekly. The secret becomes part of her story without you pushing it.',
       'Go deeper on a selected secret to find what is underneath it. Up to four layers.',
-      'Add the people in her life under People & sync, so secrets can be about, or leak to, real names.',
+      'Add the people in her life under Settings (Copy everything and Paste), so secrets can be about, or leak to, real names.',
       'Random Events recaps can become secrets with one press, and Relationships can hand over what she is keeping private.',
       'Her answers are one paragraph of about 1,900 characters at most, so use Parts for longer stories.',
     ] });

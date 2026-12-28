@@ -5,6 +5,7 @@ import { makeKey, normalizeKey } from './synckey.js';
 import { syncCard } from './syncui.js';
 import { sharingCard, normalizeSharing, SHARING_FILE } from './sharing.js';
 import { buildTransfer, normalizeCircles } from './transfer.js';
+import { makeLogger, logCardHtml, fillLog } from './synclog.js';
 
 export const KEY_FILE = 'sync/key.json';
 export const INBOX_FILE = 'sync/inbox.json';
@@ -12,7 +13,7 @@ const APPLIED_FILE = 'sync/applied.json';
 const REPLACED_FILE = 'sync/replaced.json';
 const LAST_FILE = 'sync/last.json';
 
-export const makePanel = (io) => ({ key: null, reveal: false, sharing: normalizeSharing(null), last: null, ...io });
+export const makePanel = (io) => ({ key: null, reveal: false, sharing: normalizeSharing(null), last: null, logger: makeLogger(io.read, io.write), ...io });
 
 export async function loadPanel(p) {
   p.key = normalizeKey((await p.read(KEY_FILE, null))?.key);
@@ -26,7 +27,10 @@ export function drawPanel(p, host) {
   const when = p.last?.at ? `Last synced ${new Date(p.last.at).toLocaleString()}${p.last.note ? `: ${p.last.note}` : ''}.` : 'Not synced yet.';
   host.innerHTML = sharingCard(p.sharing, p.kins(), { kinId: p.kinId ? p.kinId() : null, extras: p.extras || null })
     + syncCard(p.key, { reveal: p.reveal, what: 'your characters (aliases), which of your Kins know each one, and the people you added in your Kins\' lives' })
-    + (p.key ? `<div class="card"><p><button data-sync-now>Sync now</button></p><p class="small muted">${when} Apps also sync by themselves when they run. A person an incoming edit replaces is kept in sync/replaced.json, so nothing is lost silently.</p></div>` : '');
+    + (p.key ? `<div class="card"><p><button data-sync-now>Sync now</button></p><p class="small muted">${when} Apps also sync by themselves when they run. A person an incoming edit replaces is kept in sync/replaced.json, so nothing is lost silently.</p></div>` : '')
+    + logCardHtml(null);
+  fillLog(p.logger, host);
+  host.querySelector('[data-log-refresh]')?.addEventListener('click', () => fillLog(p.logger, host));
   const q = (s) => host.querySelector(s);
   const redraw = () => drawPanel(p, host);
   if (p.onChange) p.onChange(!!p.key); // the app hides its copy-and-paste boxes while sync is on
@@ -40,21 +44,23 @@ export function drawPanel(p, host) {
     const kins = { ...p.sharing.kins }; if (s.value) kins[s.dataset.sharekin] = s.value; else delete kins[s.dataset.sharekin];
     p.sharing = normalizeSharing({ ...p.sharing, kins }); await p.write(SHARING_FILE, p.sharing); redraw();
   }));
-  q('[data-sync-make]')?.addEventListener('click', async () => { p.key = makeKey(); p.reveal = true; await p.write(KEY_FILE, { key: p.key }); if (p.onKey) await p.onKey(p.key); redraw(); });
+  q('[data-sync-make]')?.addEventListener('click', async () => { p.key = makeKey(); p.reveal = true; await p.write(KEY_FILE, { key: p.key }); p.logger.add('Made a new sync key'); if (p.onKey) await p.onKey(p.key); redraw(); });
   q('[data-sync-use]')?.addEventListener('click', async () => {
     const k = normalizeKey(q('#syncIn').value);
     if (!k) return p.toast("That doesn't look like a sync key. It is 25 letters and numbers.");
-    p.key = k; p.reveal = false; await p.write(KEY_FILE, { key: k }); if (p.onKey) await p.onKey(k); redraw();
+    p.key = k; p.reveal = false; await p.write(KEY_FILE, { key: k }); p.logger.add('Sync key pasted in'); if (p.onKey) await p.onKey(k); redraw();
   });
   q('[data-sync-show]')?.addEventListener('click', () => { p.reveal = !p.reveal; redraw(); });
-  q('[data-sync-forget]')?.addEventListener('click', async () => { p.key = null; p.reveal = false; await p.write(KEY_FILE, {}); if (p.onKey) await p.onKey(null); redraw(); });
+  q('[data-sync-forget]')?.addEventListener('click', async () => { p.key = null; p.reveal = false; await p.write(KEY_FILE, {}); p.logger.add('Sync stopped for this app'); if (p.onKey) await p.onKey(null); redraw(); });
   q('[data-sync-now]')?.addEventListener('click', async () => { p.toast('Syncing…'); await syncNow(p); redraw(); });
 }
 
 /** Runs the app's sync (sends this app's data, fetches the others'), then applies what arrived. */
 export async function syncNow(p) {
+  p.logger.add('Sync now pressed');
   const r = await p.runAction('sync_now');
   const n = await applyInbox(p);
+  p.logger.add(r && r.ok === false ? 'Sync now did not work' : n ? `Sync now brought in changes from ${n} app${n === 1 ? '' : 's'}` : 'Sync now: nothing new');
   p.last = await p.read(LAST_FILE, null);
   p.toast(r && r.ok === false ? 'Sync did not work. Check the key and try again.' : n ? `Synced. Brought in changes from ${n} app${n === 1 ? '' : 's'}.` : 'Synced. Nothing new.');
   return n;

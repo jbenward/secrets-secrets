@@ -3,9 +3,14 @@
 // desires and more, plus secrets the Kin has not discovered yet.
 import { readInput, resolveKin, kins, ask, tell, retire, getJSON, putJSON, end, fail, newId } from './src/kin.js';
 import { buildTells, tellKey, MODES } from './src/tells.js';
-import { putAsync, listAsync, keyFrom } from './src/sync.js';
+import { putAsync, listAsync, keyFrom, setSyncLogger } from './src/sync.js';
 import { buildPayload, buildInbox, KIND } from './src/hub.js';
 import { normalizeSharing, syncOn } from './screen/lib/sharing.js';
+
+import { addLine, LOG_FILE } from './screen/lib/synclog.js';
+// Every call to the sync server leaves one line in sync/log.json (the screen shows it under Settings). Never more than 50 lines.
+let logChain = Promise.resolve();
+setSyncLogger((text) => { logChain = logChain.then(async () => { try { await putJSON(LOG_FILE, addLine(await getJSON(LOG_FILE, null), text)); } catch { /* the log is a courtesy */ } }); return logChain; });
 
 const fileFor = (kinId) => `secrets/${kinId}.json`;
 // Private feed from the Relationships app (Ben's own account only; never shared/relationships/, which is public).
