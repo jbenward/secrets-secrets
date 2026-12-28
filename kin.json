@@ -11,7 +11,7 @@
   ],
   "run": {
     "entry": "node main.js",
-    "timeout": "3m"
+    "timeout": "30m"
   },
   "screens": [
     {

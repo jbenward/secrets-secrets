@@ -120,15 +120,21 @@ const STATUS_FOR = {
   known: 'revealed', discover: 'discovered', tease: 'teased', plant: 'planted',
 };
 
+const REFRESH_AGAIN_MS = Number(process.env.SECRETS_REFRESH_DAYS ?? 3) * 86400000; // told again this recently: skip
 async function refreshAll() {
+  const started = Date.now();
   const list = await kins();
   let n = 0;
+  let left = 0;
   for (const k of list) {
+    // About 30 Kins can take longer than one run: stop before the limit; a wake a couple of minutes later carries on.
+    if (Date.now() - started > 25 * 60000) { left += 1; continue; }
     const path = fileFor(k.id);
     const data = await getJSON(path, { items: [] });
     let changed = false;
     for (const it of data.items || []) {
       if (!it.pinned || !it.told || !it.told.mode || it.told.mode === 'retire') continue;
+      if (it.told.refreshed_at && Date.now() - Date.parse(it.told.refreshed_at) < REFRESH_AGAIN_MS) continue;
       try {
         const parts = await sendTells(it, { mode: it.told.mode, target: it.told.target, text: it.told.text, ttl: WEEK, kinId: k.id });
         it.told.parts = parts; it.told.refreshed_at = new Date().toISOString(); changed = true; n++;
@@ -136,7 +142,7 @@ async function refreshAll() {
     }
     if (changed) await putJSON(path, data);
   }
-  return end(`Weekly refresh: ${n} pinned item${n === 1 ? '' : 's'} told again.`);
+  return end(`Weekly refresh: ${n} pinned item${n === 1 ? '' : 's'} told again.${left ? ` ${left} Kin${left === 1 ? '' : 's'} left, carrying on in a couple of minutes.` : ''}`, left ? { next: new Date(Date.now() + 2 * 60000).toISOString() } : {});
 }
 
 // Shares this app's aliases and people through the sync server and takes in the other apps' (the screen applies them).
@@ -176,6 +182,7 @@ async function main() {
   const input = await readInput();
   process.env.KIN_SYNC_SRC = input.trigger === 'action' ? 'user' : 'auto';
   if (input.trigger === 'schedule') { await syncHub(); return refreshAll(); }
+  if (input.trigger === 'wake') return refreshAll();
   if (input.trigger !== 'action') return end('Nothing to do: this app works from its screen.');
   if (input.action === 'sync_now') return end(await syncHub());
   const a = input.input || {};
