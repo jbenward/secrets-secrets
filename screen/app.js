@@ -1,4 +1,5 @@
 import * as A from './lib/aliases.js';
+import * as AT from './lib/aliastab.js';
 import * as T from './lib/transfer.js';
 import * as SP from './lib/syncpanel.js';
 import * as CH from './lib/chrome.js';
@@ -55,17 +56,17 @@ import * as CH from './lib/chrome.js';
   }
   const chrome = CH.mountChrome({
     host: $('chrome'), title: 'Secrets, Secrets', tab: 'secrets',
-    tabs: [['secrets', 'Secrets'], ['people', 'People & sync'], ['how', 'How to use']],
+    tabs: [['secrets', 'Secrets'], ['people', 'People & sync'], ['aliases', 'Aliases'], ['how', 'How to use']],
     onKin: async (id) => { kinId = id; selected.clear(); $('drafts').classList.add('hidden'); await load(); },
     onAlias: async (id) => {
       aliasId = id; renderHistory();
       if (canSave) { data.alias_id = aliasId; try { await Kin.writeJSON(path(), data); } catch {} }
     },
-    onTab: (t) => { CH.showPane(t); if (t === 'people') drawSync(); },
+    onTab: (t) => { CH.showPane(t); if (t === 'people') drawSync(); if (t === 'aliases') renderAliasList(); },
   });
   $('howHost').innerHTML = CH.howToHtml({ app: 'secrets-secrets', name: 'Secrets, Secrets',
     basics: [
-      'Pick your Kin (Working Kin) and who you are chatting as (My alias) at the top.',
+      'Pick your Kin (Working Kin) and who you are chatting as (My alias) at the top. The Aliases tab says which Kins know which alias.',
       'On Secrets, choose a Kind (secret, memory, worry, desire, dream, rumor), a Length and how many Parts, then pick a starter or write your own question.',
       'Move the Guard slider: low is an oldest friend, high is a diary no one reads. Press Send. The answer is kept out of her memory.',
       'Select secrets in History and use Bring back as to decide how they surface: a private realization, a worry, a leak, or let it surface by itself.',
@@ -106,25 +107,21 @@ import * as CH from './lib/chrome.js';
     aliasTimer = setTimeout(() => { Kin.writeJSON(LOCAL_ALIASES, A.aliasFile(aliases)).catch(() => {}); }, 900);
   }
   const liveAliases = () => A.liveAliases(aliases);
-  const currentAlias = () => liveAliases().find((a) => a.id === aliasId) || null;
+  const currentAlias = () => A.aliasesForKin(aliases, kinId).find((a) => a.id === aliasId) || null;
 
   function renderAliasPick() {
-    aliasId = chrome.setAliases(liveAliases(), aliasId);
+    aliasId = chrome.setAliases(liveAliases(), aliasId, kinId);
   }
+  // The grid of aliases against Kins, shared by every Kin app: which Kin knows which alias.
+  const aliasCtx = {
+    get aliases() { return aliases; },
+    get kins() { return kinsList; },
+    toast: (m) => setStatus(m, 'warn'),
+    rerender: () => renderAliasList(),
+    save: async (list) => { aliases = list; saveAliases(); renderAliasPick(); renderHistory(); },
+  };
   function renderAliasList() {
-    const box = $('aliasList'); box.textContent = '';
-    liveAliases().forEach((a) => {
-      const card = el('div', 'card stack');
-      [['name', 'Name in this app', 'e.g. Ben'], ['fullName', 'Kindroid name (optional)', 'e.g. Ben Ward'], ['aka', 'Also called (optional)', 'e.g. Mr. Ward'], ['note', 'Who they are (optional)', 'e.g. her husband']].forEach(([f, label, ph]) => {
-        const i = document.createElement('input'); i.type = 'text'; i.value = a[f] || ''; i.placeholder = ph; i.maxLength = 200;
-        i.addEventListener('input', () => { a[f] = i.value; a.updatedAt = new Date().toISOString(); saveAliases(); renderAliasPick(); });
-        card.append(el('div', 'muted', label), i);
-      });
-      const d = el('button', 'danger', 'Delete');
-      d.addEventListener('click', () => { a.deleted = true; a.updatedAt = new Date().toISOString(); saveAliases(); renderAliasPick(); renderAliasList(); renderHistory(); });
-      card.appendChild(d);
-      box.appendChild(card);
-    });
+    $('aliasGrid').innerHTML = AT.aliasTabHtml({ aliases, kins: kinsList, kinId });
   }
 
   // ---------- Copy and paste between Kin apps ----------
@@ -549,7 +546,8 @@ import * as CH from './lib/chrome.js';
   $('txCopy').addEventListener('click', txCopy);
   $('txPaste').addEventListener('click', txPaste);
   T.listenForPaste(importTransfer);
-  $('aliasAdd').addEventListener('click', () => { aliases.push(A.newAlias('')); saveAliases(); renderAliasPick(); renderAliasList(); const ins = $('aliasList').querySelectorAll('input[type=text]'); ins[ins.length - 4]?.focus(); });
+  $('aliasGrid').addEventListener('click', (e) => AT.aliasTabEvent(e, aliasCtx));
+  $('aliasGrid').addEventListener('change', (e) => AT.aliasTabEvent(e, aliasCtx));
   $('send').addEventListener('click', sendQuestion);
   $('question').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendQuestion(); } });
   $('bringMode').addEventListener('change', renderMode);

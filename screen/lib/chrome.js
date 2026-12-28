@@ -1,6 +1,8 @@
 // The header every Kin app shares: title, status pill, "Working Kin" and "My alias" pickers, and the tab bar.
 // Also the "How to use" tab. Keep this file identical in every app.
 
+import { assignedTo } from './aliases.js';
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const low = (s) => String(s || '').trim().toLowerCase();
 
@@ -47,9 +49,10 @@ export function mountChrome({ host, title, tabs, tab, onTab, onKin, onAlias }) {
       if (selected && kins.some((k) => k.id === selected)) kinSel.value = selected;
       return kins;
     },
-    /** Fills "My alias:" from the live aliases; `selected` is the chosen alias id. Returns the id that is showing. */
-    setAliases(list, selected) {
-      const live = sortAliases(list);
+    /** Fills "My alias:" from the live aliases; `selected` is the chosen alias id. With a kinId, only the aliases that Kin knows
+     *  are offered (see the Aliases tab). Returns the id that is showing. */
+    setAliases(list, selected, kinId = '') {
+      const live = sortAliases(list).filter((a) => !kinId || assignedTo(a, kinId));
       aliasSel.innerHTML = live.map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('') || '<option value="">None yet</option>';
       aliasSel.disabled = live.length < 2;
       const id = live.some((a) => a.id === selected) ? selected : (live[0] || {}).id || '';

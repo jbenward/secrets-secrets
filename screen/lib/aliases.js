@@ -24,6 +24,7 @@ export function normalizeAlias(a) {
     note: String(a.note || '').slice(0, 200),
     updatedAt: a.updatedAt || '1970-01-01T00:00:00.000Z',
   };
+  if (Array.isArray(a.kins)) out.kins = [...new Set(a.kins.map((k) => String(k)).filter(Boolean))].slice(0, 200); // the Kins this alias is for; missing means every Kin
   if (a.deleted === true) out.deleted = true;
   return out;
 }
@@ -41,6 +42,30 @@ export function aliasFile(list) {
 }
 
 export const liveAliases = (list) => list.filter((a) => !a.deleted);
+
+// Which Kins an alias is for. No `kins` list means every Kin (today's behaviour, and any Kin added later);
+// a list means only those Kins; an empty list means none.
+export const assignedTo = (a, kinId) => !Array.isArray(a.kins) || a.kins.includes(kinId);
+
+/** The live aliases that this Kin knows. With no kinId, all live aliases. */
+export const aliasesForKin = (list, kinId) => (list || []).filter((a) => a && !a.deleted && (!kinId || assignedTo(a, kinId)));
+
+/** The alias this Kin is told you are chatting as: the one picked under "My alias" if she knows it, otherwise her first one A to Z. '' if she knows none. */
+export function activeAliasFor(list, kinId, savedId) {
+  const mine = aliasesForKin(list, kinId).filter((a) => a.name);
+  if (mine.some((a) => a.id === savedId)) return savedId;
+  const first = [...mine].sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base' }))[0];
+  return first ? first.id : '';
+}
+
+/** A copy of the alias assigned to exactly `kinIds` out of `allKinIds`; every known Kin ticked becomes "every Kin". */
+export function withKins(a, kinIds, allKinIds, now = new Date().toISOString()) {
+  const keep = (Array.isArray(a.kins) ? a.kins : []).filter((id) => !allKinIds.includes(id)); // Kins this app can't see keep their setting
+  const set = [...new Set([...kinIds.filter((id) => allKinIds.includes(id)), ...keep])];
+  const out = { ...a, updatedAt: now };
+  if (allKinIds.length && allKinIds.every((id) => set.includes(id)) && !keep.length) delete out.kins; else out.kins = set;
+  return out;
+}
 
 const lower = (s) => String(s || '').trim().toLowerCase();
 
