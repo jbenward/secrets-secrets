@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0
+
+- New box under Sync, off by default and only working while "Also sync private story details" is ticked: **Let Random Events make clues from secrets I wrote myself**. When on, the first 100 characters of each secret you typed yourself (up to 5 per Kin, only ones not yet out in the open, never her confessions or her answers) go to Random Events through the sync server so it can suggest a small clue. Switching it off sends an empty list. The details box wording now points to it so its promise stays true.
+
 ## 0.10.0
 
 - The people your Kin keeps private (named in Intimacy Tracker) can now show here as "Someone she keeps private", with Look and Snoop. A Look or Snoop counts in all three apps: she is told once and the person is uncovered everywhere. Needs both **Also sync private story details** here and the matching box in Intimacy Tracker; both are off by default.
