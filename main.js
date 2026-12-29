@@ -7,7 +7,9 @@ import { putAsync, listAsync, keyFrom } from './src/sync.js';
 import { buildPayload, buildInbox, KIND } from './src/hub.js';
 import { normalizeSharing, syncOn } from './screen/lib/sharing.js';
 import { syncHidden, revealHidden } from './src/hidden.js';
-import { settleAsync, dropGone } from './src/gone.js';
+import { settleAsync, dropGone, runArchiveAsync, localIdsAsync } from './src/gone.js';
+import { SPEC as ARCHIVE_SPEC } from './src/archive-spec.js';
+import { kin as kinCall } from './src/kin.js';
 import { normalizeCircles } from './screen/lib/transfer.js';
 import { buildClueSeeds, CLUE_SETTINGS_FILE } from './src/clues.js';
 
@@ -171,6 +173,7 @@ async function syncClues(key, list, sharing) {
   await putJSON('sync/clues-live.json', { live: on });
 }
 
+const ARCHIVE_STORE = { read: getJSON, write: putJSON, rm: (p) => kinCall(['files', 'rm', p]).catch(() => {}), ls: () => kinCall(['files', 'ls']).catch(() => '') };
 async function syncHub() {
   try {
     const key = keyFrom(await getJSON('sync/key.json', null));
@@ -182,7 +185,9 @@ async function syncHub() {
     // Deleted Kins: her people leave this app's sync (kept in sync/forgotten.json). See src/gone.js for how she is told from an unticked Kin.
     const items = await listAsync(key, APP, first, KIND);
     const had = normalizeCircles(await getJSON('people.json', null));
-    const st = await settleAsync({ read: getJSON, write: putJSON, app: APP, own: list.map((x) => x.id), items, circles: had });
+    const st = await settleAsync({ read: getJSON, write: putJSON, app: APP, own: list.map((x) => x.id), items, circles: had, localIds: await localIdsAsync(ARCHIVE_STORE, ARCHIVE_SPEC) });
+    const moved = await runArchiveAsync({ store: ARCHIVE_STORE, spec: ARCHIVE_SPEC, gone: st.gone, restore: st.restoreIds, kinNames: st.kinNames });
+    if (moved.problems.length) await putJSON('sync/archive-problems.json', { at: new Date().toISOString(), problems: moved.problems });
     if (st.gone.length || st.backCount) await putJSON('people.json', st.circles);
     await putAsync(key, APP, first, KIND, APP, buildPayload({ app: APP, aliases, circles: st.circles, kins: list, sharing }));
     await putJSON('sync/inbox.json', dropGone(buildInbox({ app: APP, items, sharing }), st.gone));
