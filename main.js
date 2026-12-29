@@ -1,22 +1,18 @@
 // Secrets, Secrets: private asks the Kin does not remember, kept in a history,
 // with the choice to bring chosen answers back into the Kin's mind as secrets, worries,
 // desires and more, plus secrets the Kin has not discovered yet.
-import { readInput, resolveKin, kins, ask, tell, retire, getJSON, putJSON, end, fail, newId } from './src/kin.js';
+import { readInput, resolveKin, kins, ask, tell, retire, getJSON, putJSON, end, fail, newId, log, cov } from './src/kin.js';
 import { buildTells, tellKey, MODES } from './src/tells.js';
-import { putAsync, listAsync, keyFrom, setSyncLogger } from './src/sync.js';
+import { putAsync, listAsync, keyFrom } from './src/sync.js';
 import { buildPayload, buildInbox, KIND } from './src/hub.js';
 import { normalizeSharing, syncOn } from './screen/lib/sharing.js';
 import { syncHidden, revealHidden } from './src/hidden.js';
+import { logArchive } from './src/runlog.js';
 import { settleAsync, dropGone, runArchiveAsync, localIdsAsync } from './src/gone.js';
 import { SPEC as ARCHIVE_SPEC } from './src/archive-spec.js';
 import { kin as kinCall } from './src/kin.js';
 import { normalizeCircles } from './screen/lib/transfer.js';
 import { buildClueSeeds, CLUE_SETTINGS_FILE } from './src/clues.js';
-
-import { addLine, LOG_FILE } from './screen/lib/synclog.js';
-// Every call to the sync server leaves one line in sync/log.json (the screen shows it under Settings). Never more than 50 lines.
-let logChain = Promise.resolve();
-setSyncLogger((text) => { logChain = logChain.then(async () => { try { await putJSON(LOG_FILE, addLine(await getJSON(LOG_FILE, null), text)); } catch { /* the log is a courtesy */ } }); return logChain; });
 
 const fileFor = (kinId) => `secrets/${kinId}.json`;
 // Private feed from the Relationships app (Ben's own account only; never shared/relationships/, which is public).
@@ -150,10 +146,13 @@ async function refreshAll() {
       try {
         const parts = await sendTells(it, { mode: it.told.mode, target: it.told.target, text: it.told.text, ttl: WEEK, kinId: k.id });
         it.told.parts = parts; it.told.refreshed_at = new Date().toISOString(); changed = true; n++;
-      } catch { /* leave it for next week */ }
+        log(`Told a pinned ${it.told.mode} again (${parts.length} part${parts.length === 1 ? '' : 's'}): ${cov(String(it.question || '').slice(0, 60))}`, { kin: k.id, hid: true });
+      } catch (e) { log(`Weekly refresh of a pinned item did not work: ${String(e.message || e).slice(0, 80)}`, { kin: k.id, bad: true, hid: true }); /* leave it for next week */ }
     }
     if (changed) await putJSON(path, data);
   }
+  if (left) log(`Out of time: ${left} Kin${left === 1 ? '' : 's'} left, carrying on in a couple of minutes.`);
+  log(`Weekly refresh done: ${n} pinned item${n === 1 ? '' : 's'} told again.`);
   return end(`Weekly refresh: ${n} pinned item${n === 1 ? '' : 's'} told again.${left ? ` ${left} Kin${left === 1 ? '' : 's'} left, carrying on in a couple of minutes.` : ''}`, left ? { next: new Date(Date.now() + 2 * 60000).toISOString() } : {});
 }
 
@@ -179,7 +178,7 @@ const ARCHIVE_STORE = { read: getJSON, write: putJSON, rm: (p) => kinCall(['file
 async function syncHub() {
   try {
     const key = keyFrom(await getJSON('sync/key.json', null));
-    if (!key) return 'Sync is off: make or paste a sync key on the screen first.';
+    if (!key) { log('Sync is off (no sync key).'); return 'Sync is off: make or paste a sync key on the screen first.'; }
     const sharing = normalizeSharing(await getJSON('sharing.json', null));
     const list = await kins();
     const first = list[0]?.id || '-';
@@ -189,6 +188,7 @@ async function syncHub() {
     const had = normalizeCircles(await getJSON('people.json', null));
     const st = await settleAsync({ read: getJSON, write: putJSON, app: APP, own: list.map((x) => x.id), items, circles: had, localIds: await localIdsAsync(ARCHIVE_STORE, ARCHIVE_SPEC) });
     const moved = await runArchiveAsync({ store: ARCHIVE_STORE, spec: ARCHIVE_SPEC, gone: st.gone, restore: st.restoreIds, kinNames: st.kinNames });
+    logArchive(st, moved);
     if (moved.problems.length) await putJSON('sync/archive-problems.json', { at: new Date().toISOString(), problems: moved.problems });
     if (st.gone.length || st.backCount) await putJSON('people.json', st.circles);
     await putAsync(key, APP, first, KIND, APP, buildPayload({ app: APP, aliases, circles: st.circles, kins: list, sharing }));
@@ -211,13 +211,15 @@ async function syncHub() {
       if (rep) { await putAsync(key, APP, k.id, 'rel-reply', sid, rep); await putJSON('sync/rel-live.json', { live: true }); }
     }
     await putJSON('sync/last.json', { at: new Date().toISOString(), note: items.some((i) => i.id !== APP) ? 'other apps found' : 'no other app has shared yet' });
+    log('Synced people and aliases with the server.');
     return 'Synced.';
-  } catch (e) { return `Sync did not work: ${String(e.message || e).slice(0, 120)}`; }
+  } catch (e) { log(`Sync did not work: ${String(e.message || e).slice(0, 100)}`, { bad: true }); return `Sync did not work: ${String(e.message || e).slice(0, 120)}`; }
 }
 
 async function main() {
   const input = await readInput();
   process.env.KIN_SYNC_SRC = input.trigger === 'action' ? 'user' : 'auto';
+  log(`Run started: ${input.trigger === 'action' ? `action ${input.action || '?'} (from the screen or a Kin)` : input.trigger || 'unknown trigger'}`, { kin: input.trigger === 'action' ? input.input?.kin_id || input.kin || '' : '' });
   if (input.trigger === 'schedule') { await syncHub(); return refreshAll(); }
   if (input.trigger === 'wake') return refreshAll();
   if (input.trigger !== 'action') return end('Nothing to do: this app works from its screen.');
@@ -228,6 +230,7 @@ async function main() {
     const sharing = normalizeSharing(await getJSON('sharing.json', null));
     if (!kinId || !b.id) return fail('No person given.');
     if (!sharing.extras) return fail('Hidden people are off: tick "Also sync private story details" in Settings.');
+    log(`Uncovering ${cov(String(b.id))} (${b.mode === 'look' ? 'look' : 'snoop'})`, { kin: kinId, hid: true });
     return end(await revealHidden(keyFrom(await getJSON('sync/key.json', null)), kinId, String(b.id), b.mode === 'look' ? 'look' : 'snoop'));
   }
   const a = input.input || {};
@@ -275,6 +278,7 @@ async function main() {
       parent.children = [...(parent.children || []), item.id];
     }
     await putJSON(path, data);
+    log(`Private answer saved (${lens}, ${chapters.length} of ${total} part${total === 1 ? '' : 's'}${parent ? ', deeper' : ''}): ${cov(question.slice(0, 80))}`, { kin: kin.id, hid: true });
     // Kept vague on purpose: this result reaches the chat, the secret must not.
     return end(chapters.length < total
       ? `A private answer was saved to Secrets, Secrets (${chapters.length} of ${total} parts).`
@@ -341,6 +345,7 @@ async function main() {
     const target = String(a.target || (a.mode === 'known' ? a.alias_name : '') || '').trim().slice(0, 80);
     const override = chosen.length === 1 ? String(a.text || '').trim().slice(0, 4000) : '';
     const now = new Date().toISOString();
+    log(`${mode === 'retire' ? 'Taking back' : 'Bringing back'} ${chosen.length} secret${chosen.length === 1 ? '' : 's'} (${mode})${target ? ` for ${cov(target)}` : ''}`, { kin: kin.id, hid: true });
 
     if (mode === 'retire') {
       for (const it of chosen) {
@@ -404,4 +409,4 @@ async function main() {
   return fail(`Unknown action: ${input.action}`);
 }
 
-main().catch((err) => fail(err.message || String(err)));
+main().catch((err) => { log(`Run failed: ${String(err.message || err).slice(0, 100)}`, { bad: true }); return fail(err.message || String(err)); });

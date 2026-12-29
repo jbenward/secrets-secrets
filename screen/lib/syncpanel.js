@@ -33,9 +33,8 @@ export function drawPanel(p, host) {
   host.innerHTML = offerCardHtml(p.offers) + sharingCard(p.sharing, p.kins(), { kinId: p.kinId ? p.kinId() : null, extras: p.extras || null })
     + syncCard(p.key, { reveal: p.reveal, what: p.syncWhat || 'your characters (aliases), which of your Kins know each one, and the people you added in your Kins\' lives' })
     + (p.key ? `<div class="card"><p><button data-sync-now>Sync now</button></p><p class="small muted">${when} Apps also sync by themselves when they run. A person an incoming edit replaces is kept in sync/replaced.json, so nothing is lost silently.</p></div>` : '')
-    + logCardHtml(null);
-  fillLog(p.logger, host);
-  host.querySelector('[data-log-refresh]')?.addEventListener('click', () => fillLog(p.logger, host));
+    + logCardHtml();
+  fillLog(p.logger, host, p.toast);
   const q = (s) => host.querySelector(s);
   const redraw = () => drawPanel(p, host);
   if (p.onChange) p.onChange(!!p.key); // the app hides its copy-and-paste boxes while sync is on

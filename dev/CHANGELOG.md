@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0
+
+- A log of everything the app does, in Settings: runs, asks and tells (sizes only), saves, problems and server calls, with a filter box (a Kin's name shows only her lines), Problems only, Copy, Clear log and a Keep N lines box (500 by default). Lines that touch something hidden start with a lock, carry full detail, and are covered by default (Cover hidden info). Kins moved to or back from the backup are logged. Replaces the old 50-line server log.
+
 ## 0.11.3
 
 - Everything this app keeps about a cleared Kin (log, storylines, secrets, events, settings, her saved people) now moves out of the main files into a backup (archive/<id>.json), written and read back before anything is removed, so a run that stops half-way loses nothing. A Kin is cleared only after all four other apps have shared their Kin lists and she has been missing everywhere for a full day. When the same Kin id is attached again, the Sync settings offer "Put her back" or "Leave her out". Leaving her out keeps the backup untouched; nothing is ever deleted.

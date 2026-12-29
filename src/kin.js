@@ -1,6 +1,8 @@
 // Small wrapper around the `kin` command that Kindroid provides inside every run.
 // Everything here shells out to `kin`; nothing talks to the network directly.
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
+import { noteCall, setRunner, setKinNames, setNameLoader, flush, log, cov } from './runlog.js';
+export { log, cov };
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,7 +25,13 @@ export function run(args, input) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// The log is written by a short synchronous call (so it still works when the run exits), whatever `run` does.
+setRunner((args, input) => execFileSync(KIN_BIN, args, { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 20000 }));
+setNameLoader(() => { try { setKinNames(JSON.parse(execFileSync(KIN_BIN, ['kins', '--json'], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 20000 }))); } catch { /* ids will do */ } });
+
+/** Runs `kin <args>` and leaves a line about it in the app log (what it was and how big, never what was in it). */
 export async function kin(args, input) {
+  const t0 = Date.now();
   let r = await run(args, input);
   if (r.code === 75) { // rate limited for a moment: wait once and try again
     await sleep(1500);
@@ -32,8 +40,10 @@ export async function kin(args, input) {
   if (r.code !== 0) {
     const err = new Error((r.stderr || r.stdout || `kin ${args[0]} exited ${r.code}`).trim());
     err.code = r.code;
+    noteCall(args, { ms: Date.now() - t0, err });
     throw err;
   }
+  noteCall(args, { ms: Date.now() - t0, out: r.stdout });
   return r.stdout.trim();
 }
 
@@ -54,7 +64,7 @@ export async function putJSON(path, value) {
   const body = JSON.stringify(value, null, 1);
   let r = await run(['files', 'put', path], body);
   if (r.code === 75) { await sleep(1500); r = await run(['files', 'put', path], body); }
-  if (r.code === 0) return;
+  if (r.code === 0) { noteCall(['files', 'put', path]); return; }
   // Some versions of `kin files put` take a local file instead of stdin.
   const dir = await mkdtemp(join(tmpdir(), 'kinput-'));
   const file = join(dir, 'body.json');
@@ -68,7 +78,9 @@ export async function kins() {
   try {
     const data = JSON.parse(out);
     const list = Array.isArray(data) ? data : (data.kins || []);
-    return list.map((k) => ({ id: String(k.id), name: k.name || String(k.id) }));
+    const mapped = list.map((k) => ({ id: String(k.id), name: k.name || String(k.id) }));
+    setKinNames(mapped);
+    return mapped;
   } catch {
     return out.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
       const [id, ...rest] = l.split(/\s+/);
@@ -131,11 +143,13 @@ export function lineTime(line) {
 
 // ---------- ending ----------
 export async function end(message, { next } = {}) {
+  flush(); // nothing is asked of the platform after `end`
   await run(next ? ['end', '--next', next, String(message).slice(0, 4000)] : ['end', String(message).slice(0, 4000)]);
   process.exit(0);
 }
 
 export async function fail(message) {
+  flush();
   await run(['end', '--failed', String(message).slice(0, 4000)]);
   process.exit(0);
 }

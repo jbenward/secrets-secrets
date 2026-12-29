@@ -24,8 +24,10 @@ function open(blob) {
 }
 const safe = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
 
-// Each answer carries a short `log` line for the app's server log. It names the kind of item and the result, never what was in it.
+// Each answer carries a short `log` line for the app's log, and `hid: true` when the item is something hidden or secret
+// (the screen covers those lines by default). It names the kind of item and the result, never what was in it.
 const KIND = String(req.kind || '').slice(0, 40);
+const HID = /hidden|private|secret|look|snoop|clue|surpris|affair|reply/i.test(KIND);
 try {
   if (req.op === 'put') {
     const r = await fetch(`${req.base}/v1/${box}/${safe(req.kind + '.' + req.id)}`, {
@@ -33,7 +35,7 @@ try {
       headers: { ...headers, 'content-type': 'application/json' },
       body: JSON.stringify({ kind: req.kind, blob: seal(req.value) }),
     });
-    console.log(JSON.stringify({ ok: r.ok, log: r.ok ? `Sent ${KIND} (${r.status})` : `Server refused ${KIND} (${r.status})` }));
+    console.log(JSON.stringify({ hid: HID, ok: r.ok, log: r.ok ? `Sent ${KIND} (${r.status})` : `Server refused ${KIND} (${r.status})` }));
   } else if (req.op === 'list') {
     const r = await fetch(`${req.base}/v1/${box}?kind=${encodeURIComponent(req.kind)}`, { headers });
     const j = await r.json();
@@ -45,7 +47,7 @@ try {
       } catch { bad++; }
     }
     if (bad) await fetch(`${req.base}/v1/report`, { method: 'POST', headers }).catch(() => {}); // counts a failure, nothing more
-    console.log(JSON.stringify({ items, log: `Fetched ${items.length} ${KIND} item${items.length === 1 ? '' : 's'}${bad ? `, ${bad} could not be read (wrong key?)` : ''} (${r.status})` }));
+    console.log(JSON.stringify({ hid: HID, items, log: `Fetched ${items.length} ${KIND} item${items.length === 1 ? '' : 's'}${bad ? `, ${bad} could not be read (wrong key?)` : ''} (${r.status})` }));
   } else {
     console.log(JSON.stringify({ ok: false, log: 'Unknown request' }));
   }
