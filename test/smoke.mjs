@@ -129,4 +129,8 @@ run({ trigger: 'action', action: 'relationships_sync', input: { kin_id: 'kin_ava
 check('take back is written back and removes it', replies().some((r) => r.action === 'taken_back' && r.threadId === 's2') && data().rel.items.length === 0);
 end = run({ trigger: 'action', action: 'relationships_sync', input: { kin_id: 'kin_ava' } });
 check('missing feed does not wipe or fail', end[1] !== '--failed');
+const appLog = JSON.parse(readFileSync(join(root, 'files', 'sync', 'log.json'), 'utf8')).lines;
+const hidLine = appLog.find((l) => l.hid && /^Private answer saved/.test(l.t));
+check('a line about a secret is marked hidden, names the Kin and wraps the question for covering', hidLine && hidLine.kin === 'Ava' && /⟦What have you never told anyone\?⟧/.test(hidLine.t));
+check('the log never holds what the Kin said', !JSON.stringify(appLog).includes('Jordan'));
 process.exit(failures ? 1 : 0);

@@ -111,7 +111,7 @@ export function howToHtml({ app, name, basics, tips }) {
   const li = (a) => a.map((t) => `<li>${esc(t)}</li>`).join('');
   return `<div class="howto"><div class="cols"><div>
     <div class="card"><h2>How to use ${esc(name)}</h2><ol>${li(basics)}</ol>
-      <p class="small muted">At the top: <b>Working Kin</b> is who this app is working with right now. <b>My alias</b> is who you are chatting as. The coloured pill shows what is happening: green is fine, purple is working, amber is waiting for you, red needs attention. Tap it to open the server log at the bottom of Settings, which has the details. Settings is also where sync lives in every app.</p></div>
+      <p class="small muted">At the top: <b>Working Kin</b> is who this app is working with right now. <b>My alias</b> is who you are chatting as. The coloured pill shows what is happening: green is fine, purple is working, amber is waiting for you, red needs attention. Tap it to open the log at the bottom of Settings, which has the details (you can filter it by a Kin's name). Settings is also where sync lives in every app.</p></div>
     <div class="card"><h2>Getting the most out of ${esc(name)}</h2><ul>${li(tips)}</ul></div></div>
     <div class="card"><h2>These apps work together</h2>
       <p>${esc(name)} is one of a set of Kin apps that share the same people, aliases and Kins. Add someone in one app and the others can know about them too. Turn on sync (one key, pasted into each app) and it happens by itself, or use Copy everything and Paste, found under Settings.</p>
