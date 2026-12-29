@@ -86,3 +86,13 @@ test('a Kin moved to her backup and put back are logged with her name', async ()
   assert.ok(t.some((x) => x.startsWith('Eve|') && /waiting for your answer/.test(x)));
   assert.ok(t.some((x) => x.startsWith('-|bad|') && /Backup problem/.test(x)));
 });
+
+test('the hidden detail is stored in the file (not saved covered); only the screen covers it', async () => {
+  const { log, cov, setRunner, flush } = await import('../src/runlog.js');
+  let saved = null;
+  setRunner((args, input) => { if (args[1] === 'put') { saved = JSON.parse(input); return ''; } throw new Error('no file'); });
+  log(`Uncovering ${cov('Jodie')} (snoop)`, { hid: true });
+  flush();
+  assert.equal(saved.lines.at(-1).t, 'Uncovering ⟦Jodie⟧ (snoop)');
+  assert.equal(saved.lines.at(-1).hid, true);
+});
