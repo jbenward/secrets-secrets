@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.1
+
+- The clue box now sits inside "Sharing people and characters with other apps", hung under **Also sync private story details**, and cannot be clicked while that box is unticked. (The shared sharing card gained an optional child box for this; other apps are unaffected.)
+
 ## 0.11.0
 
 - New box under Sync, off by default and only working while "Also sync private story details" is ticked: **Let Random Events make clues from secrets I wrote myself**. When on, the first 100 characters of each secret you typed yourself (up to 5 per Kin, only ones not yet out in the open, never her confessions or her answers) go to Random Events through the sync server so it can suggest a small clue. Switching it off sends an empty list. The details box wording now points to it so its promise stays true.

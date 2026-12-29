@@ -51,3 +51,9 @@ details > summary { cursor: pointer; }
 .knows { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; }
 .chip.small { padding: 1px 8px; font-size: 12px; }
 .knows-in { width: 120px; font-size: 12px; padding: 2px 8px; border-radius: 999px; }
+
+/* A box hung under another (the clue box under "Also sync private story details"). */
+.child { display: flex; gap: 8px; margin: 2px 0 6px 18px; }
+.child .arrow { opacity: .6; }
+.child.off { opacity: .5; }
+.child.off label, .child.off input { cursor: not-allowed; }

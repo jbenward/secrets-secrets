@@ -600,27 +600,23 @@ import * as H from './lib/hiddenpeople.js';
       label: 'Also sync private story details',
       what: 'Takes in your Kins\' hidden storylines (affairs and other secrets) from the Relationships app through the sync server, and sends back what you do with them here (looked, confessed, taken back). If you also tick the matching box in Intimacy Tracker, the people she keeps private come here too, still covered until you Look or Snoop.',
       benefit: 'Hidden storylines can surface as secrets here, and what you decide comes back to Relationships.',
-      risk: 'The one-word feelings Intimacy Tracker sends for your people (like Friend or Wary, never her sentences) pass through too. These details pass through the maker\'s server. They are scrambled with your key, but anyone who has your key could read them. Her private people are sent as names only, and only when the Intimacy Tracker box is ticked as well. Dates of encounters and log entries are never sent. The box below this one, off by default, is the only thing that sends words of your own secrets. Off, they stay on your device.',
+      risk: 'The one-word feelings Intimacy Tracker sends for your people (like Friend or Wary, never her sentences) pass through too. These details pass through the maker\'s server. They are scrambled with your key, but anyone who has your key could read them. Her private people are sent as names only, and only when the Intimacy Tracker box is ticked as well. Dates of encounters and log entries are never sent. The box under this one, off by default, is the only thing that sends words of your own secrets. Off, they stay on your device.',
+      child: {
+        checked: false,
+        label: 'Let Random Events make clues from secrets I wrote myself',
+        text: 'Off by default, and unclickable while the box above is unticked. When on, the first 100 characters of each secret you typed yourself (up to 5 per Kin, only ones not yet out in the open, never her confessions or answers she gave) go to Random Events through the sync server. Random Events can then suggest a small clue, such as a hotel keycard on the coffee table, that points at it without saying it. Benefit: your own secrets can leave traces in her life. Risk: those words pass through the maker\'s server, scrambled with your key, and anyone who has your key could read them. Switching it off sends an empty list so nothing stays there.',
+        onChange: async (on) => { await Kin.writeJSON('clue-settings.json', { clues: !!on }).catch(() => {}); },
+      },
     },
     onChange: (on) => { const b = $('txBox'), n = $('txSyncNote'); if (b) b.classList.toggle('hidden', !!on); if (n) n.classList.toggle('hidden', !on); },
     read: (f, fb) => Kin.readJSON(f, fb).catch(() => fb), write: (f, v) => Kin.writeJSON(f, v).catch(() => {}),
     kins: () => kinsList, kinId: () => kinId, toast: (t) => txStatus(t, 'good'),
     runAction: (n) => Kin.action(n, {}).catch(() => ({ ok: false })), importText: (t) => importTransfer(t), replacedBy: (c) => SP.replacedBy(circles, c),
   });
-  const drawSync = () => { SP.drawPanel(panel, $('syncHost')); drawClues(); };
-  // Opt-in, off by default, and only while "Also sync private story details" is ticked: Random Events may turn the first
-  // words of secrets you typed yourself into a clue.
-  async function drawClues() {
-    const host = $('clueHost'); if (!host) return;
-    const on = (await Kin.readJSON('clue-settings.json', null).catch(() => null))?.clues === true;
-    const allowed = panel.sharing && panel.sharing.extras === true;
-    host.innerHTML = '';
-    const lab = el('label', 'row'); const box = el('input'); box.type = 'checkbox'; box.checked = on; box.disabled = !allowed;
-    lab.append(box, el('b', null, ' Let Random Events make clues from secrets I wrote myself'));
-    host.appendChild(lab);
-    host.appendChild(el('div', 'muted', 'Off by default, and only works while "Also sync private story details" is ticked above. When on, the first 100 characters of each secret you typed yourself (up to 5 per Kin, only ones not yet out in the open, never her confessions or answers she gave) go to Random Events through the sync server. Random Events can then suggest a small clue, such as a hotel keycard on the coffee table, that points at it without saying it. Benefit: your own secrets can leave traces in her life. Risk: those words pass through the maker\'s server, scrambled with your key, and anyone who has your key could read them. Switching it off sends an empty list so nothing stays there.'));
-    box.addEventListener('change', async () => { await Kin.writeJSON('clue-settings.json', { clues: box.checked }).catch(() => {}); setStatus(box.checked ? 'Saved. Press Sync now to send.' : 'Saved. Press Sync now to clear what was sent.', 'good'); });
-  }
+  const drawSync = async () => {
+    if (panel.extras?.child) panel.extras.child.checked = (await Kin.readJSON('clue-settings.json', null).catch(() => null))?.clues === true;
+    SP.drawPanel(panel, $('syncHost'));
+  };
   const startSync = async () => { await SP.loadPanel(panel); drawSync(); if (panel.key && (await SP.applyInbox(panel))) drawSync(); };
 
   renderStarters(); renderMode(); setBusy(false);

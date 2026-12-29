@@ -22,3 +22,15 @@ test('clue seeds: only secrets typed by hand that are not out in the open, first
   assert.equal(buildClueSeeds('k', { items: [] }).seeds.length, 0);
   assert.equal(buildClueSeeds('k', null).seeds.length, 0);
 });
+
+import { sharingCard } from '../screen/lib/sharing.js';
+test('the clue box hangs under the private-details box and is unclickable while that is unticked', () => {
+  const extras = { label: 'L', what: 'w', benefit: 'b', risk: 'r', child: { checked: true, label: 'Child box', text: 't' } };
+  const off = sharingCard({ extras: false }, [], { extras });
+  assert.match(off, /class="child off"/);
+  assert.match(off, /id="shareChild" checked disabled/);
+  const on = sharingCard({ extras: true }, [], { extras });
+  assert.match(on, /class="child "/);
+  assert.doesNotMatch(on, /id="shareChild"[^>]*disabled/);
+  assert.doesNotMatch(sharingCard({ extras: true }, [], { extras: { ...extras, child: undefined } }), /shareChild/);
+});
