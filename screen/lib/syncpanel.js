@@ -40,6 +40,12 @@ export function drawPanel(p, host) {
     if (p.key && p.runAction) { try { await p.runAction('sync_now'); } catch { /* the next nightly sync does it */ } } // replaces what the server holds right away
     redraw();
   });
+  // An app may hang one more box under the private-details box (extras.child); it is unclickable while that box is unticked.
+  q('#shareChild')?.addEventListener('change', async (e) => {
+    if (p.extras?.child?.onChange) await p.extras.child.onChange(e.target.checked);
+    if (p.key && p.runAction) { try { await p.runAction('sync_now'); } catch { /* the next nightly sync does it */ } }
+    redraw();
+  });
   host.querySelectorAll('[data-sharekin]').forEach((s) => s.addEventListener('change', async () => {
     const kins = { ...p.sharing.kins }; if (s.value) kins[s.dataset.sharekin] = s.value; else delete kins[s.dataset.sharekin];
     p.sharing = normalizeSharing({ ...p.sharing, kins }); await p.write(SHARING_FILE, p.sharing); redraw();
