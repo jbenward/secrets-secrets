@@ -10,6 +10,8 @@ import { makeLogger, logCardHtml, fillLog } from './synclog.js';
 export const KEY_FILE = 'sync/key.json';
 export const INBOX_FILE = 'sync/inbox.json';
 export const CLEARED_FILE = 'sync/cleared.json';
+export const OFFER_FILE = 'sync/restore-offer.json';
+export const ANSWER_FILE = 'sync/restore-answers.json';
 const APPLIED_FILE = 'sync/applied.json';
 const REPLACED_FILE = 'sync/replaced.json';
 const LAST_FILE = 'sync/last.json';
@@ -20,13 +22,15 @@ export async function loadPanel(p) {
   p.key = normalizeKey((await p.read(KEY_FILE, null))?.key);
   p.sharing = normalizeSharing(await p.read(SHARING_FILE, null));
   p.last = await p.read(LAST_FILE, null);
+  const o = await p.read(OFFER_FILE, null);
+  p.offers = Array.isArray(o?.offers) ? o.offers : [];
 }
 
 /** Draws into host and wires its buttons. Call again after anything changes. */
 export function drawPanel(p, host) {
   if (!host) return;
   const when = p.last?.at ? `Last synced ${new Date(p.last.at).toLocaleString()}${p.last.note ? `: ${p.last.note}` : ''}.` : 'Not synced yet.';
-  host.innerHTML = sharingCard(p.sharing, p.kins(), { kinId: p.kinId ? p.kinId() : null, extras: p.extras || null })
+  host.innerHTML = offerCardHtml(p.offers) + sharingCard(p.sharing, p.kins(), { kinId: p.kinId ? p.kinId() : null, extras: p.extras || null })
     + syncCard(p.key, { reveal: p.reveal, what: p.syncWhat || 'your characters (aliases), which of your Kins know each one, and the people you added in your Kins\' lives' })
     + (p.key ? `<div class="card"><p><button data-sync-now>Sync now</button></p><p class="small muted">${when} Apps also sync by themselves when they run. A person an incoming edit replaces is kept in sync/replaced.json, so nothing is lost silently.</p></div>` : '')
     + logCardHtml(null);
@@ -59,6 +63,14 @@ export function drawPanel(p, host) {
   });
   q('[data-sync-show]')?.addEventListener('click', () => { p.reveal = !p.reveal; redraw(); });
   q('[data-sync-forget]')?.addEventListener('click', async () => { p.key = null; p.reveal = false; await p.write(KEY_FILE, {}); p.logger.add('Sync stopped for this app'); if (p.onKey) await p.onKey(null); redraw(); });
+  host.querySelectorAll('[data-restore]').forEach((b) => b.addEventListener('click', async () => {
+    const ans = (await p.read(ANSWER_FILE, null)) || {};
+    ans[b.dataset.restore] = b.dataset.answer;
+    await p.write(ANSWER_FILE, ans);
+    p.toast(b.dataset.answer === 'yes' ? 'Putting her people back…' : 'Leaving her out.');
+    if (p.runAction) { try { await p.runAction('sync_now'); } catch { /* the next nightly sync does it */ } }
+    await loadPanel(p); redraw();
+  }));
   q('[data-sync-now]')?.addEventListener('click', async () => { p.toast('Syncing…'); await syncNow(p); redraw(); });
 }
 
@@ -120,5 +132,11 @@ export async function takeCleared(p) {
   await p.write(CLEARED_FILE, { pending: [], done: [...(Array.isArray(c.done) ? c.done : []), ...pending.map((x) => x.id)].slice(-200) });
   const names = pending.map((x) => x.name).filter(Boolean);
   const n = pending.length;
-  return `${n} Kin${n === 1 ? '' : 's'} no longer on your account${names.length ? ` (${names.join(', ')})` : ''} ${n === 1 ? 'was' : 'were'} cleared out of sync. Her people are kept in sync/forgotten.json in case she comes back.`;
+  return `${n} Kin${n === 1 ? '' : 's'} no longer on your account${names.length ? ` (${names.join(', ')})` : ''} ${n === 1 ? 'was' : 'were'} cleared out of sync. Her people and this app's data about her were moved to a backup (archive and sync/forgotten.json), not deleted. If she is attached again you can put her back.`;
+}
+
+/** A Kin that was cleared from sync earlier (deleted, or unticked everywhere) is attached again: ask before her people come back. */
+export function offerCardHtml(offers) {
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return (Array.isArray(offers) ? offers : []).map((o) => `<div class="card"><h3>${esc(o.name || 'A Kin')} was here before</h3><p class="small muted">She was cleared out of sync on ${esc(String(o.clearedAt || '').slice(0, 10))}. Her saved people${Number(o.people) ? ` (${Number(o.people)})` : ''} and what this app kept about her (log, storylines, secrets, events and so on) were moved to a backup file, not deleted. Put her back in this app? Leaving her out keeps the backup as it is.</p><p><button data-restore="${esc(o.id)}" data-answer="yes">Put her back</button> <button data-restore="${esc(o.id)}" data-answer="no">Leave her out</button></p></div>`).join('');
 }
