@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.1
+
+- Log: "Cover hidden info" (and the filter and Problems only) now stay as you set them while the app redraws Settings. Before, any redraw ticked the cover box again. It still ticks itself when the app is opened.
+
 ## 0.12.0
 
 - A log of everything the app does, in Settings: runs, asks and tells (sizes only), saves, problems and server calls, with a filter box (a Kin's name shows only her lines), Problems only, Copy, Clear log and a Keep N lines box (500 by default). Lines that touch something hidden start with a lock, carry full detail, and are covered by default (Cover hidden info). Kins moved to or back from the backup are logged. Replaces the old 50-line server log.

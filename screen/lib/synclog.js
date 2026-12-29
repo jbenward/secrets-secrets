@@ -76,15 +76,20 @@ export function linesHtml(lines, { filtered = false, covered = true } = {}) {
     : `<div class="none">${filtered ? 'No lines match.' : 'Nothing yet. Lines appear here when this app runs or talks to the sync server.'}</div>`;
 }
 
+// What the person has set on the card in this session. The app redraws Settings often (every status change), so the
+// card must not forget it: it is only lost when the app is closed, and then Cover hidden info starts ticked again.
+const ui = { cover: true, query: '', problems: false };
+const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+
 /** The card for the bottom of Settings. The pill at the top of every app opens it. */
 export function logCardHtml() {
   return `<div class="card" id="logCard">
-    <div class="loghead"><h2>Log:</h2><input type="search" id="logFilter" placeholder="Filter, e.g. a Kin's name" aria-label="Filter the log" autocomplete="off"></div>
+    <div class="loghead"><h2>Log:</h2><input type="search" id="logFilter" placeholder="Filter, e.g. a Kin's name" aria-label="Filter the log" autocomplete="off" value="${attr(ui.query)}"></div>
     <p class="small muted">Everything this app does: runs, questions to your Kins, saves, problems, and what it says to the sync server. A line about one Kin starts with her name; type a name to see only her lines. A line that touches something hidden or secret starts with ${HID_TAG}; its names and text stay covered while "Cover hidden info" is ticked (it ticks itself again each time you open the app).</p>
     <div class="logbox" id="logBox" tabindex="0" role="log"></div>
     <div class="logopts">
-      <label><input type="checkbox" id="logCover" checked> Cover hidden info</label>
-      <label><input type="checkbox" id="logBad"> Problems only</label>
+      <label><input type="checkbox" id="logCover"${ui.cover ? ' checked' : ''}> Cover hidden info</label>
+      <label><input type="checkbox" id="logBad"${ui.problems ? ' checked' : ''}> Problems only</label>
       <label>Keep <input type="number" id="logMax" min="${LOG_MIN}" max="${LOG_CAP}" step="50" value="${LOG_MAX}"> lines</label>
       <button data-log-copy>Copy</button> <button data-log-clear>Clear log</button> <button data-log-refresh>Refresh</button>
       <span class="small muted" id="logCount"></span>
@@ -93,11 +98,13 @@ export function logCardHtml() {
 }
 
 /** The options as they are now. */
-export const logOptions = (root) => ({
-  query: root.querySelector('#logFilter')?.value || '',
-  problems: !!root.querySelector('#logBad')?.checked,
-  covered: root.querySelector('#logCover') ? root.querySelector('#logCover').checked : true,
-});
+export const logOptions = (root) => {
+  const f = root.querySelector('#logFilter'), b = root.querySelector('#logBad'), c = root.querySelector('#logCover');
+  if (f) ui.query = f.value;
+  if (b) ui.problems = b.checked;
+  if (c) ui.cover = c.checked;
+  return { query: ui.query, problems: ui.problems, covered: ui.cover };
+};
 
 /** Fills the box from the lines, applying the filter and the cover, and scrolls it to the newest line. */
 export function showLog(root, lines) {
