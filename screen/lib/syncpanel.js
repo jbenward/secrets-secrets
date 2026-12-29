@@ -9,6 +9,7 @@ import { makeLogger, logCardHtml, fillLog } from './synclog.js';
 
 export const KEY_FILE = 'sync/key.json';
 export const INBOX_FILE = 'sync/inbox.json';
+export const CLEARED_FILE = 'sync/cleared.json';
 const APPLIED_FILE = 'sync/applied.json';
 const REPLACED_FILE = 'sync/replaced.json';
 const LAST_FILE = 'sync/last.json';
@@ -68,7 +69,7 @@ export async function syncNow(p) {
   const n = await applyInbox(p);
   p.logger.add(r && r.ok === false ? 'Sync now did not work' : n ? `Sync now brought in changes from ${n} app${n === 1 ? '' : 's'}` : 'Sync now: nothing new');
   p.last = await p.read(LAST_FILE, null);
-  p.toast(r && r.ok === false ? 'Sync did not work. Check the key and try again.' : n ? `Synced. Brought in changes from ${n} app${n === 1 ? '' : 's'}.` : 'Synced. Nothing new.');
+  p.toast((r && r.ok === false ? 'Sync did not work. Check the key and try again.' : n ? `Synced. Brought in changes from ${n} app${n === 1 ? '' : 's'}.` : 'Synced. Nothing new.') + (p.lastCleared ? ` ${p.lastCleared}` : ''));
   return n;
 }
 
@@ -77,6 +78,8 @@ export async function syncNow(p) {
  * hold). People an incoming edit would replace are kept first. Returns how many updates were applied.
  */
 export async function applyInbox(p) {
+  p.lastCleared = await takeCleared(p);
+  if (p.lastCleared) { p.logger.add(p.lastCleared); p.toast(p.lastCleared); }
   const inbox = await p.read(INBOX_FILE, null);
   if (!inbox || !Array.isArray(inbox.items) || !inbox.items.length) return 0;
   const applied = (await p.read(APPLIED_FILE, {})) || {};
@@ -107,4 +110,15 @@ export function replacedBy(base, incoming) {
     }
   }
   return out;
+}
+
+/** Deleted Kins the run code cleared out of sync since last time. Told once, then remembered as told. Returns the sentence or ''. */
+export async function takeCleared(p) {
+  const c = await p.read(CLEARED_FILE, null);
+  const pending = c && Array.isArray(c.pending) ? c.pending : [];
+  if (!pending.length) return '';
+  await p.write(CLEARED_FILE, { pending: [], done: [...(Array.isArray(c.done) ? c.done : []), ...pending.map((x) => x.id)].slice(-200) });
+  const names = pending.map((x) => x.name).filter(Boolean);
+  const n = pending.length;
+  return `${n} Kin${n === 1 ? '' : 's'} no longer on your account${names.length ? ` (${names.join(', ')})` : ''} ${n === 1 ? 'was' : 'were'} cleared out of sync. Her people are kept in sync/forgotten.json in case she comes back.`;
 }
