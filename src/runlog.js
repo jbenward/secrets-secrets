@@ -77,3 +77,17 @@ export function noteCall(args, { ms = 0, out = '', err = null, allowFail = false
 }
 
 const tidyErr = (e) => String(e?.message || e).replace(/\s+/g, ' ').trim().slice(0, 100);
+
+/** Lines about Kins that left the account or came back: who was cleared, whose data moved to the backup, whose was put back,
+ *  who is waiting for your answer, and anything that went wrong. `st` is what settle() returned, `moved` what the archive step returned. */
+export function logArchive(st = {}, moved = {}) {
+  try {
+    const nm = st.kinNames || {};
+    for (const id of [...(st.gone || []), ...(moved.archived || []), ...(moved.restored || [])]) if (nm[id]) setKinNames([{ id, name: nm[id] }]);
+    for (const id of st.gone || []) log('No longer on the account: her people leave sync and her own data goes to the backup', { kin: id });
+    for (const id of moved.archived || []) log('Her own data was moved to the backup (archive file), nothing deleted', { kin: id });
+    for (const id of moved.restored || []) log('Her data was put back from the backup', { kin: id });
+    for (const o of st.offers || []) log(`Back on the account after being cleared: waiting for your answer on putting her people back (${Number(o.people) || 0} people)`, { kin: o.id });
+    for (const p of moved.problems || []) log(`Backup problem: ${p}`, { bad: true });
+  } catch { /* never stop a run for the log */ }
+}

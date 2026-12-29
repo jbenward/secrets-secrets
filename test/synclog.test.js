@@ -73,3 +73,16 @@ test('how many lines are kept can be changed, within limits, and survives new li
   assert.equal(log.lines.length, 30);
   assert.equal(log.max, 30);
 });
+
+test('a Kin moved to her backup and put back are logged with her name', async () => {
+  const { logArchive, setRunner, flush } = await import('../src/runlog.js');
+  let saved = null;
+  setRunner((args, input) => { if (args[1] === 'put') { saved = JSON.parse(input); return ''; } throw new Error('no file'); });
+  logArchive({ gone: ['k1'], kinNames: { k1: 'Dana', k2: 'Eve' }, offers: [{ id: 'k2', people: 3 }] }, { archived: ['k1'], restored: ['k2'], problems: ['k9: archive did not read back'] });
+  flush();
+  const t = saved.lines.map((l) => `${l.kin || '-'}|${l.bad ? 'bad|' : ''}${l.t}`);
+  assert.ok(t.some((x) => x.startsWith('Dana|') && /moved to the backup/.test(x)));
+  assert.ok(t.some((x) => x.startsWith('Eve|') && /put back from the backup/.test(x)));
+  assert.ok(t.some((x) => x.startsWith('Eve|') && /waiting for your answer/.test(x)));
+  assert.ok(t.some((x) => x.startsWith('-|bad|') && /Backup problem/.test(x)));
+});
