@@ -132,11 +132,11 @@ export async function takeCleared(p) {
   await p.write(CLEARED_FILE, { pending: [], done: [...(Array.isArray(c.done) ? c.done : []), ...pending.map((x) => x.id)].slice(-200) });
   const names = pending.map((x) => x.name).filter(Boolean);
   const n = pending.length;
-  return `${n} Kin${n === 1 ? '' : 's'} no longer on your account${names.length ? ` (${names.join(', ')})` : ''} ${n === 1 ? 'was' : 'were'} cleared out of sync. Her people are kept in sync/forgotten.json in case she comes back.`;
+  return `${n} Kin${n === 1 ? '' : 's'} no longer on your account${names.length ? ` (${names.join(', ')})` : ''} ${n === 1 ? 'was' : 'were'} cleared out of sync. Her people and this app's data about her were moved to a backup (archive and sync/forgotten.json), not deleted. If she is attached again you can put her back.`;
 }
 
 /** A Kin that was cleared from sync earlier (deleted, or unticked everywhere) is attached again: ask before her people come back. */
 export function offerCardHtml(offers) {
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  return (Array.isArray(offers) ? offers : []).map((o) => `<div class="card"><h3>${esc(o.name || 'A Kin')} was here before</h3><p class="small muted">She was cleared out of sync on ${esc(String(o.clearedAt || '').slice(0, 10))}, and her ${Number(o.people) || 0} saved ${Number(o.people) === 1 ? 'person is' : 'people are'} still kept. Put them back in this app? Her other data here (log, storylines and so on) was never removed.</p><p><button data-restore="${esc(o.id)}" data-answer="yes">Put them back</button> <button data-restore="${esc(o.id)}" data-answer="no">Leave them out</button></p></div>`).join('');
+  return (Array.isArray(offers) ? offers : []).map((o) => `<div class="card"><h3>${esc(o.name || 'A Kin')} was here before</h3><p class="small muted">She was cleared out of sync on ${esc(String(o.clearedAt || '').slice(0, 10))}. Her saved people${Number(o.people) ? ` (${Number(o.people)})` : ''} and what this app kept about her (log, storylines, secrets, events and so on) were moved to a backup file, not deleted. Put her back in this app? Leaving her out keeps the backup as it is.</p><p><button data-restore="${esc(o.id)}" data-answer="yes">Put her back</button> <button data-restore="${esc(o.id)}" data-answer="no">Leave her out</button></p></div>`).join('');
 }

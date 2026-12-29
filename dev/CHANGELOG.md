@@ -2,7 +2,7 @@
 
 ## 0.11.3
 
-- A Kin cleared from sync is no longer put back by herself. When a Kin with the same Kin id is attached again, the Sync settings say she was here before and offer "Put them back" or "Leave them out". Her people stay saved either way until you choose. Each app's own data about her (log, storylines, secrets, events) was never removed.
+- Everything this app keeps about a cleared Kin (log, storylines, secrets, events, settings, her saved people) now moves out of the main files into a backup (archive/<id>.json), written and read back before anything is removed, so a run that stops half-way loses nothing. A Kin is cleared only after all four other apps have shared their Kin lists and she has been missing everywhere for a full day. When the same Kin id is attached again, the Sync settings offer "Put her back" or "Leave her out". Leaving her out keeps the backup untouched; nothing is ever deleted.
 
 ## 0.11.2
 
