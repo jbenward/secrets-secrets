@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.2
+
+- Kins deleted from your account are cleared out of sync. Each app now shares which Kins it is attached to; a Kin that none of your apps lists, for a full day, counts as deleted. Her people leave the sync (kept in sync/forgotten.json, and brought back if she returns) and you are told once. A Kin only unticked in one app is never touched, and nothing is cleared if a Kin list failed to load or an app has not updated yet.
+
 ## 0.11.1
 
 - The clue box now sits inside "Sharing people and characters with other apps", hung under **Also sync private story details**, and cannot be clicked while that box is unticked. (The shared sharing card gained an optional child box for this; other apps are unaffected.)

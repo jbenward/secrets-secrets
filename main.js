@@ -7,6 +7,8 @@ import { putAsync, listAsync, keyFrom, setSyncLogger } from './src/sync.js';
 import { buildPayload, buildInbox, KIND } from './src/hub.js';
 import { normalizeSharing, syncOn } from './screen/lib/sharing.js';
 import { syncHidden, revealHidden } from './src/hidden.js';
+import { settleAsync, dropGone } from './src/gone.js';
+import { normalizeCircles } from './screen/lib/transfer.js';
 import { buildClueSeeds, CLUE_SETTINGS_FILE } from './src/clues.js';
 
 import { addLine, LOG_FILE } from './screen/lib/synclog.js';
@@ -179,10 +181,13 @@ async function syncHub() {
     const list = await kins();
     const first = list[0]?.id || '-';
     const aliases = await getJSON('aliases.json', null);
-    const circles = await getJSON('people.json', null);
-    await putAsync(key, APP, first, KIND, APP, buildPayload({ app: APP, aliases, circles, sharing }));
+    // Deleted Kins: her people leave this app's sync (kept in sync/forgotten.json). See src/gone.js for how she is told from an unticked Kin.
     const items = await listAsync(key, APP, first, KIND);
-    await putJSON('sync/inbox.json', buildInbox({ app: APP, items, sharing }));
+    const had = normalizeCircles(await getJSON('people.json', null));
+    const st = await settleAsync({ read: getJSON, write: putJSON, app: APP, own: list.map((x) => x.id), items, circles: had });
+    if (st.gone.length || st.backCount) await putJSON('people.json', st.circles);
+    await putAsync(key, APP, first, KIND, APP, buildPayload({ app: APP, aliases, circles: st.circles, kins: list, sharing }));
+    await putJSON('sync/inbox.json', dropGone(buildInbox({ app: APP, items, sharing }), st.gone));
     if (!sharing.extras && (await getJSON('sync/rel-live.json', null))?.live) {
       // The box was unticked: overwrite the replies already on the server with empty ones.
       for (const k of list) await putAsync(key, APP, k.id, 'rel-reply', safeId(k.id), { actions: [] });

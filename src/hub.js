@@ -14,12 +14,12 @@ export const KIND = 'transfer'; // one item per app, id = app name: apps never o
 const feelOk = (sharing) => normalizeSharing(sharing).extras === true;
 const noFeel = (c) => ({ ...c, people: (c.people || []).map((p) => ({ ...p, feel: '' })) });
 
-export function buildPayload({ app, aliases = [], circles = {}, secrets = [], sharing, now = new Date().toISOString() }) {
+export function buildPayload({ app, aliases = [], circles = {}, secrets = [], kins = [], sharing, now = new Date().toISOString() }) {
   const all = normalizeCircles(circles);
   const out = {};
   for (const [kid, c] of Object.entries(all)) if (syncOn(sharing, kid)) out[kid] = feelOk(sharing) ? c : noFeel(c);
   const sec = secrets.map(normalizeSecret).filter((x) => x && syncOn(sharing, x.kin));
-  return { format: FORMAT, version: 1, from: app, at: now, aliases: globalOn(sharing) ? readAliasFile(aliases) : [], circles: out, secrets: sec };
+  return { format: FORMAT, version: 1, from: app, at: now, aliases: globalOn(sharing) ? readAliasFile(aliases) : [], circles: out, secrets: sec, kins: kins.map((x) => String(x.id ?? x)).filter(Boolean) }; // which Kins this app is attached to, so a deleted Kin can be told from an unticked one
 }
 
 /** Other apps' items turned into a list the screen applies with its normal import. Only Kins that share are let in. */
