@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.3
+
+- A Kin cleared from sync is no longer put back by herself. When a Kin with the same Kin id is attached again, the Sync settings say she was here before and offer "Put them back" or "Leave them out". Her people stay saved either way until you choose. Each app's own data about her (log, storylines, secrets, events) was never removed.
+
 ## 0.11.2
 
 - Kins deleted from your account are cleared out of sync. Each app now shares which Kins it is attached to; a Kin that none of your apps lists, for a full day, counts as deleted. Her people leave the sync (kept in sync/forgotten.json, and brought back if she returns) and you are told once. A Kin only unticked in one app is never touched, and nothing is cleared if a Kin list failed to load or an app has not updated yet.

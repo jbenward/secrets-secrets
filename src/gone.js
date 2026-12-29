@@ -5,11 +5,14 @@
 //  - every other app that shares sent its own list of attached Kins (an older version without one means "can't tell"),
 //  - she is in none of those lists (so a Kin unticked in just one app is never cleared), and
 //  - that has been true for at least a day (a Kin list that failed to load, or a Kin just being re-ticked, settles).
-// Her people are moved to sync/forgotten.json rather than thrown away, and come back if she ever shows up again.
+// Her people are moved to sync/forgotten.json rather than thrown away. If a Kin with that id is ever attached again,
+// the screen asks whether to put them back. (Each app's own files about her, such as logs and storylines, are never touched.)
 export const GRACE_MS = 24 * 3600e3;
 export const SEEN_FILE = 'sync/gone-seen.json';
 export const FORGOTTEN_FILE = 'sync/forgotten.json';
 export const CLEARED_FILE = 'sync/cleared.json';
+export const OFFER_FILE = 'sync/restore-offer.json'; // Kins seen again that were cleared before: the screen asks whether to put her people back
+export const ANSWER_FILE = 'sync/restore-answers.json'; // what Ben chose on the screen: { id: 'yes' | 'no' }
 
 /** Pure. own = ids attached here; items = other apps' items [{id, value}]; ids = every Kin id found in the data.
  *  seen = { id: firstSeenGone ISO }. Returns { gone: [ids], seen } (seen holds only ids that are still unlisted). */
@@ -42,13 +45,22 @@ export function settle({ k, app, own, items, circles, now = Date.now() }) {
   const forgotten = k.readJson(FORGOTTEN_FILE, null) || {};
   let out = circles || {};
   let changed = false;
-  // A Kin that was cleared but is attached again gets her people back.
+  // A Kin that was cleared and shows up attached again is looked up by her Kin id. Nothing comes back by itself: she is
+  // offered on the screen (sync/restore-offer.json) and Ben answers yes (her people go back in) or no (left out for good).
+  const answers = k.readJson(ANSWER_FILE, null) || {};
   const back = (Array.isArray(own) ? own : []).filter((id) => forgotten[id]);
-  if (back.length) {
-    out = { ...out };
-    for (const id of back) { if (!out[id]) out[id] = forgotten[id].circle; delete forgotten[id]; }
-    changed = true;
+  const offers = [];
+  let restored = 0;
+  let answered = false;
+  for (const id of back) {
+    const a = answers[id];
+    if (a === 'yes') { out = { ...out }; if (!out[id]) out[id] = forgotten[id].circle; delete forgotten[id]; delete answers[id]; restored++; changed = true; answered = true; }
+    else if (a === 'no') { forgotten[id].declined = true; delete answers[id]; changed = true; answered = true; }
+    else if (!forgotten[id].declined) offers.push({ id, name: String(forgotten[id].circle?.kinName || '').slice(0, 60), people: (forgotten[id].circle?.people || []).length, clearedAt: forgotten[id].at });
   }
+  if (answered) k.writeJson(ANSWER_FILE, answers);
+  const oldOffers = k.readJson(OFFER_FILE, null);
+  if (JSON.stringify(oldOffers?.offers || []) !== JSON.stringify(offers)) k.writeJson(OFFER_FILE, { offers });
   if (gone.length) {
     out = { ...out };
     for (const id of gone) {
@@ -68,7 +80,7 @@ export function settle({ k, app, own, items, circles, now = Date.now() }) {
     }
     if (add) k.writeJson(CLEARED_FILE, { pending, done });
   }
-  return { circles: out, gone, backCount: back.length };
+  return { circles: out, gone, backCount: restored, offers };
 }
 
 /** Drops the gone Kins' circles from an inbox item list. */
